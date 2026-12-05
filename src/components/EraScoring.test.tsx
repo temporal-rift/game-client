@@ -39,10 +39,12 @@ describe('era scoring on the board', () => {
     expect(screen.queryByText(/to win/)).toBeNull()
   })
 
-  it('uses the nested threshold for total scoring and the flat threshold for legacy state', () => {
+  it('prefers the nested threshold and falls back to the flat threshold when applicable', () => {
     const { rerender } = render(board({ victory: { standingsFormat: 'TOTAL', normalVictory: true, winScoreThreshold: 25 } }))
     expect(screen.getByText('/ 25 to win')).toBeVisible()
     expect(screen.queryByText(/match points/)).toBeNull()
+    rerender(board({ victory: { standingsFormat: 'TOTAL', normalVictory: true } }))
+    expect(screen.getByText('/ 20 to win')).toBeVisible()
     rerender(board({ victory: { standingsFormat: 'TOTAL', normalVictory: false } }))
     expect(screen.queryByText(/to win/)).toBeNull()
     rerender(board({}))
