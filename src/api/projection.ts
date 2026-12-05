@@ -8,7 +8,7 @@
  */
 
 import { apiClientsFor, apiErrorMessage, callApi, type AuthenticatedFetchFn } from './client'
-import { getGameState as getGameStateCall, type PlayerGameStateResponse } from './generated/projection'
+import { getGameHistory as getGameHistoryCall, getGameState as getGameStateCall, type GameHistoryResponse, type PlayerGameStateResponse } from './generated/projection'
 import { zPhase } from './generated/projection/zod.gen'
 
 export type { AuthenticatedFetchFn } from './client'
@@ -19,7 +19,9 @@ export type {
   ActivistDeclarationMode,
   ExposeFact,
   EligibleResolutionCard,
+  GameHistoryResponse,
   GameResult,
+  MatchPoints,
   MySubmission,
   OpenParadox,
   ParadoxType,
@@ -60,6 +62,17 @@ export async function getGameState(
   }
   const client = apiClientsFor(fetchFn, apiBaseUrl).projection
   return callApi('read the game state', () => getGameStateCall({ client, path: { gameId }, signal: init.signal }))
+}
+
+export async function getGameHistory(
+  fetchFn: AuthenticatedFetchFn,
+  apiBaseUrl: string,
+  gameId: string,
+  init: { readonly signal?: AbortSignal } = {},
+): Promise<GameHistoryResponse> {
+  if (!gameId.trim()) throw new Error('A game reference is needed to read its history.')
+  const client = apiClientsFor(fetchFn, apiBaseUrl).projection
+  return callApi('read the game history', () => getGameHistoryCall({ client, path: { gameId }, signal: init.signal }))
 }
 
 /** Maps stable problem codes to player-safe messages; unknown codes keep the server detail. */

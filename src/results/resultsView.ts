@@ -1,4 +1,4 @@
-import type { GameResult, GameStateView, PlayerInGame } from '../api/projection'
+import type { GameResult, GameStateView, MatchPoints, PlayerInGame } from '../api/projection'
 import type { ScoresHistoryResponse, ScoresResponse } from '../api/scoring'
 
 export type EndReason = GameResult['endReason']
@@ -37,16 +37,24 @@ export function winTypeLabel(winType: WinType | null): string | null {
 }
 
 export function scoreReasonLabel(reason: string): string {
-  if (reason === 'MIMIC_NEVER_TRACED') {
-    return 'Mimic was never traced'
+  switch (reason) {
+    case 'MIMIC_NEVER_TRACED': return 'Mimic was never traced'
+    case 'DECLARED_OUTCOME_VOIDED': return 'Declared outcome was erased'
+    case 'SECRET_OUTCOME_VOIDED': return 'Rewrite’s outcome was erased'
+    case 'WRITTEN_OUTCOME_VOIDED': return 'Written outcome was erased'
+    case 'CHAIN_LINK_VOIDED': return 'Linked outcome was erased'
+    case 'ANNIHILATED_OUTCOME': return 'Successful Annihilate'
+    case 'CORRUPTED_OPPONENT_CARD': return 'Corrupt inversion'
+    case 'ANNIHILATION_WASTED': return 'Wasted Annihilate'
+    default: return reason
   }
-  return reason
 }
 
 export interface ResultsPlayerEntry {
   readonly playerId: string
   readonly playerName: string | null
   readonly score: number
+  readonly matchPoints?: MatchPoints
   readonly isWinner: boolean
   /** Permitted final faction; null while withheld before the recorded reveal boundary. */
   readonly faction: string | null
@@ -61,6 +69,7 @@ export interface ResultsExplanationEntry {
   readonly pointsDelta: number
   /** Entitled reason; null means withheld to protect hidden information. */
   readonly reason: string | null
+  readonly suppressedBy?: string
   readonly isOwn: boolean
 }
 
@@ -111,9 +120,10 @@ function orderedPlayersFrom(
   players: readonly PlayerInGame[],
   scores: ScoresResponse | null,
   isRevealed: boolean,
+  usesEraPlacement: boolean,
 ): readonly ResultsPlayerEntry[] {
   const winTypeByWinner = new Map(result.winners.map((winner) => [winner.playerId, winner.winType] as const))
-  const scoreByPlayer = new Map(result.finalScores.map((entry) => [entry.playerId, entry.score] as const))
+  const scoreByPlayer = new Map(result.finalScores.map((entry) => [entry.playerId, entry] as const))
   const playerIds = Array.from(
     new Set([
       ...result.finalScores.map((entry) => entry.playerId),
@@ -124,7 +134,8 @@ function orderedPlayersFrom(
   return playerIds.map((playerId) => ({
     playerId,
     playerName: playerNameFor(playerId, players, scores),
-    score: scoreByPlayer.get(playerId) ?? players.find((player) => player.playerId === playerId)?.score ?? 0,
+    score: scoreByPlayer.get(playerId)?.score ?? players.find((player) => player.playerId === playerId)?.score ?? 0,
+    ...(usesEraPlacement && { matchPoints: scoreByPlayer.get(playerId)?.matchPoints ?? undefined }),
     isWinner: winTypeByWinner.has(playerId),
     faction: factionForPlayer(playerId, isRevealed, result, scores, players),
     winType: winTypeByWinner.get(playerId) ?? null,
@@ -145,6 +156,7 @@ function explanationsFrom(
         eraNumber: era.eraNumber,
         pointsDelta: delta.pointsDelta,
         reason: delta.reason || null,
+        ...(delta.reason && delta.suppressedBy && { suppressedBy: delta.suppressedBy }),
         isOwn: ownPlayerId !== null && delta.playerId === ownPlayerId,
       })),
     ) ?? []
@@ -175,7 +187,7 @@ export function selectResultsView(
   }
   const isRevealed = result.revealBoundary === 'FACTIONS_AND_SCORES_PUBLIC'
   const players = state.players
-  const ordered = orderedPlayersFrom(result, players, scores, isRevealed)
+  const ordered = orderedPlayersFrom(result, players, scores, isRevealed, state.victory?.standingsFormat === 'ERA_PLACEMENT')
 
   return {
     kind: 'complete',

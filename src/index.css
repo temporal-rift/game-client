@@ -391,6 +391,15 @@ a:focus-visible {
   text-transform: uppercase;
 }
 
+.player-score.has-match-points {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+}
+
+.player-match-points {
+  flex-basis: 100%;
+}
+
 .game-board-layout {
   display: grid;
   grid-template-columns: 13.15rem minmax(0, 1fr) 16.75rem;

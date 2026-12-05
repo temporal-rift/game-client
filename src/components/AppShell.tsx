@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { GameHistoryResponse } from '../api/projection'
 import { actionSelectionFor, pickEvent, pickOutcome, pickPlayer, type ActionSelection, type OpenActionRoundView } from '../action/actionTargeting'
 import type { ActionSubmissionSession } from '../action/useActionSubmission'
 import type { BoardHeader, BoardView } from '../board/boardView'
@@ -12,6 +13,7 @@ import type { ResultsSession } from '../results/useResults'
 import type { RoundSummaryView } from '../round-summary/roundSummaryView'
 import { BoardDecisionAreas, type BoardDecisionSessions } from './BoardDecisionAreas'
 import { BoardRoundSummary } from './BoardRoundSummary'
+import { EraStandings } from './EraStandings'
 import { ResultsPanel } from './ResultsPanel'
 import { ActionRail } from './ActionRail'
 import { EventBoard, type EventParadoxMarking, type EventTargeting } from './EventBoard'
@@ -32,6 +34,8 @@ interface AppShellProps extends BoardDecisionSessions {
   /** The caller's action-round session; null on a game page without the caller's own seat. */
   readonly action?: ActionSubmissionSession | null
   readonly roundSummary?: RoundSummaryView
+  readonly eraHistory?: GameHistoryResponse
+  readonly onRetryEraHistory?: () => void
   readonly results?: ResultsSession
   readonly ownPlayerId?: string | null
   /** The caller's paradox-resolution session; null on a game page without the caller's own seat. */
@@ -156,7 +160,7 @@ function DecisionSurface({ surface, children }: { readonly surface: { readonly l
 
 export function AppShell({
   view, status, onRetry, handSelection, illustrationSkin = 'board', action = null, paradox = null,
-  roundSummary, results, ownPlayerId = null, declaration,
+  roundSummary, results, ownPlayerId = null, declaration, eraHistory, onRetryEraHistory,
 }: AppShellProps) {
   const failure = status.kind === 'failed' || status.kind === 'stalled' ? status : null
 
@@ -204,7 +208,18 @@ export function AppShell({
       <BoardDecisionAreas declaration={declaration} />
       <DecisionSurface surface={surfaceFor(round, paradoxPhase)}>
         {roundSummary && <BoardRoundSummary view={roundSummary} />}
+        {view.blockedAnnihilates.length > 0 && (
+          <section className="board-round-summary" aria-label="Your action results">
+            {view.blockedAnnihilates.map(({ eraNumber, roundNumber }) => (
+              <p key={`${eraNumber}-${roundNumber}`}>
+                <strong>Era {eraNumber}{roundNumber != null && ` · Round ${roundNumber}`} · Your Annihilate</strong>
+                {' · '}Blocked by a chain protection — nothing was erased
+              </p>
+            ))}
+          </section>
+        )}
         <PlayerStrip players={view.players} targeting={controls?.players} />
+        {view.faction.usesEraPlacement && <EraStandings history={eraHistory} players={view.players} onRetry={onRetryEraHistory} />}
         <main className={terminal ? 'game-board-layout has-results' : 'game-board-layout'}>
           <FactionIntelPanel faction={view.faction} illustrationSkin={illustrationSkin} action={controls?.specials} />
           {terminal ? (

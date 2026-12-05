@@ -11,6 +11,10 @@ export type PlayerScore = {
     playerName: string;
     score: number;
     faction?: Faction;
+    /**
+     * The player's cumulative era-placement match points, public to every participant. Present only under ERA_PLACEMENT; absent under TOTAL.
+     */
+    matchPoints?: MatchPointsMatchPoints;
 };
 
 export type ScoresResponse = {
@@ -26,11 +30,37 @@ export type ScoreDelta = {
      * Entitled explanation for this score change. Omitted for an opponent before final faction reveal when the detail could identify that opponent's faction; permitted detailed reasons may be present after final faction reveal.
      */
     reason?: string;
+    /**
+     * Present only on a delta whose pointsDelta is 0 because an exclusive credit group credited another reason in the same seat-era. Names the reason credited instead; a repeat of the credited reason names itself. Follows the same entitlement as reason: omitted whenever reason is omitted.
+     */
+    suppressedBy?: string;
 };
 
 export type EraHistory = {
     eraNumber: number;
     deltas: Array<ScoreDelta>;
+    /**
+     * The era's placement standings, public to every participant: one entry per player the game started with, in seat order. Present only under ERA_PLACEMENT; absent under TOTAL.
+     */
+    standings?: Array<EraStanding>;
+};
+
+export type MatchPoints = MatchPointsMatchPoints;
+
+export type EraStanding = {
+    playerId: string;
+    /**
+     * The points the player scored in this era.
+     */
+    eraScore: number;
+    /**
+     * The match points this era awarded the player; tied players share their places' awards.
+     */
+    eraAward: MatchPointsMatchPoints;
+    /**
+     * The player's cumulative sum of era awards, this era included.
+     */
+    matchPoints: MatchPointsMatchPoints;
 };
 
 export type ScoresHistoryResponse = {
@@ -88,6 +118,14 @@ export type ProblemDetail = {
          */
         code?: string;
     }>;
+};
+
+/**
+ * An exact, non-negative number of era-placement match points, written as a fraction in lowest terms. The denominator divides 60, because at most five seats share integer awards. Equal values have equal fields, so a tie is exact. Compare two values by cross-multiplication and never round them.
+ */
+export type MatchPointsMatchPoints = {
+    numerator: number;
+    denominator: number;
 };
 
 export type GetScoresData = {

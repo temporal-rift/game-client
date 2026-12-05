@@ -32,13 +32,23 @@ export const zActiveEvent = z.object({
     outcomes: z.array(zEventOutcome)
 });
 
+/**
+ * The outcome the Weaver's latest accepted Thread names, which the chain has not yet confirmed. It is a public fact, as the Thread that created it is broadcast. Absent while the chain has no pending link, and cleared when the link confirms, is invalidated, or the chain breaks or completes.
+ */
+export const zPendingChainLink = z.object({
+    eventId: z.uuid(),
+    outcomeId: z.uuid()
+});
+
 export const zChainState = z.object({
     status: z.enum([
         'ACTIVE',
         'COMPLETED',
         'BROKEN'
     ]),
-    length: z.int().gte(0)
+    length: z.int().gte(0),
+    pendingLink: zPendingChainLink.optional(),
+    confirmedEventIds: z.array(z.uuid()).optional()
 });
 
 /**
@@ -129,11 +139,6 @@ export const zSubmissionTargets = z.object({
 });
 
 export const zActivistDeclarationMode = z.enum(['RALLY', 'MOMENTUM']);
-
-export const zFinalScore = z.object({
-    playerId: z.uuid(),
-    score: z.int()
-});
 
 export const zRevealedProbabilityOutcome = z.object({
     outcomeId: z.uuid(),
@@ -289,19 +294,6 @@ export const zRevealedIntel = z.object({
 
 export const zCardType = zEnumsCardType;
 
-export const zGameHistoryEra = z.object({
-    eraNumber: z.int().gte(1),
-    outcomes: z.array(zResolvedOutcome),
-    paradoxesCascaded: z.int().gte(0),
-    cascadedEvents: z.array(zCascadedEvent).min(1).optional(),
-    myHand: z.array(zDealtHandCard)
-});
-
-export const zGameHistoryResponse = z.object({
-    gameId: z.uuid(),
-    eras: z.array(zGameHistoryEra)
-});
-
 export const zEnumsFaction = z.enum([
     'ERASERS',
     'PROPHETS',
@@ -309,14 +301,6 @@ export const zEnumsFaction = z.enum([
     'WEAVERS',
     'ACTIVISTS'
 ]);
-
-export const zPlayerInGame = z.object({
-    playerId: z.uuid(),
-    playerName: z.string().nullish(),
-    score: z.int(),
-    isConnected: z.boolean(),
-    faction: zEnumsFaction.nullish()
-});
 
 /**
  * The caller's own cumulative progress toward their faction objective, computed by the owning projection from consumed events. Scoped to the caller alone: no other player's counts, secret picks, or streak state is ever included. Absent until the owner computes it and while the caller has no assigned faction. Thresholds are owner-populated from the effective rules configuration; clients SHALL use the transmitted threshold rather than hard-coding a constant.
@@ -326,33 +310,6 @@ export const zObjectiveProgress = z.object({
     progressCount: z.int().gte(0),
     threshold: z.int().gte(1),
     objectiveMet: z.boolean()
-});
-
-export const zGameWinner = z.object({
-    playerId: z.uuid(),
-    faction: zEnumsFaction.nullish(),
-    winType: z.enum([
-        'SCORE_THRESHOLD',
-        'FACTION_OBJECTIVE',
-        'LAST_PLAYER_STANDING'
-    ]).optional()
-});
-
-/**
- * Authoritative terminal facts, present only when phase is GAME_ENDED. Consistent with the scores and faction reveals already published; per-round private hands and intel remain caller-scoped even after the game ends.
- */
-export const zGameResult = z.object({
-    endReason: z.enum([
-        'WIN_CONDITION_MET',
-        'TIMELINE_COLLAPSED',
-        'TIMELINE_STABILIZED',
-        'DECK_EXHAUSTED',
-        'RESOLUTION_FAILED',
-        'ALL_PLAYERS_ABANDONED'
-    ]),
-    winners: z.array(zGameWinner),
-    finalScores: z.array(zFinalScore),
-    revealBoundary: z.enum(['FACTIONS_AND_SCORES_PUBLIC'])
 });
 
 export const zFaction = zEnumsFaction;
@@ -414,7 +371,8 @@ export const zMySubmission = z.object({
     choice: zSubmissionChoice.optional(),
     card: zSubmittedCard.optional(),
     specialAction: zEnumsSpecialAction.optional(),
-    targets: zSubmissionTargets.optional()
+    targets: zSubmissionTargets.optional(),
+    effect: z.enum(['BLOCKED_BY_CHAIN_PROTECTION']).optional()
 });
 
 export const zSpecialBudget = z.object({
@@ -443,10 +401,100 @@ export const zSpecialActionAvailability = z.object({
     unavailableReason: zEnumsSpecialActionUnavailableReason.nullish()
 });
 
+export const zSpecialActionUnavailableReason = zEnumsSpecialActionUnavailableReason;
+
+export const zEnumsWinCondition = z.enum(['SCORE_THRESHOLD', 'FACTION_OBJECTIVE']);
+
+export const zGameWinner = z.object({
+    playerId: z.uuid(),
+    faction: zEnumsFaction.nullish(),
+    winType: z.enum([
+        'SCORE_THRESHOLD',
+        'FACTION_OBJECTIVE',
+        'LAST_PLAYER_STANDING'
+    ]).optional(),
+    winConditions: z.array(zEnumsWinCondition).min(1).optional()
+});
+
+export const zWinCondition = zEnumsWinCondition;
+
+/**
+ * An exact, non-negative number of era-placement match points, written as a fraction in lowest terms. The denominator divides 60, because at most five seats share integer awards. Equal values have equal fields, so a tie is exact. Compare two values by cross-multiplication and never round them.
+ */
+export const zMatchPointsMatchPoints = z.object({
+    numerator: z.int().gte(0),
+    denominator: z.int().gte(1).lte(60)
+});
+
+export const zPlayerInGame = z.object({
+    playerId: z.uuid(),
+    playerName: z.string().nullish(),
+    score: z.int(),
+    isConnected: z.boolean(),
+    faction: zEnumsFaction.nullish(),
+    matchPoints: zMatchPointsMatchPoints.optional()
+});
+
+export const zFinalScore = z.object({
+    playerId: z.uuid(),
+    score: z.int(),
+    matchPoints: zMatchPointsMatchPoints.optional()
+});
+
+/**
+ * Authoritative terminal facts, present only when phase is GAME_ENDED. Consistent with the scores and faction reveals already published; per-round private hands and intel remain caller-scoped even after the game ends.
+ */
+export const zGameResult = z.object({
+    endReason: z.enum([
+        'WIN_CONDITION_MET',
+        'TIMELINE_COLLAPSED',
+        'TIMELINE_STABILIZED',
+        'DECK_EXHAUSTED',
+        'RESOLUTION_FAILED',
+        'ALL_PLAYERS_ABANDONED'
+    ]),
+    winners: z.array(zGameWinner),
+    finalScores: z.array(zFinalScore),
+    revealBoundary: z.enum(['FACTIONS_AND_SCORES_PUBLIC'])
+});
+
+export const zMatchPoints = zMatchPointsMatchPoints;
+
+export const zEraStanding = z.object({
+    playerId: z.uuid(),
+    eraScore: z.int(),
+    eraAward: zMatchPointsMatchPoints
+});
+
+export const zGameHistoryEra = z.object({
+    eraNumber: z.int().gte(1),
+    outcomes: z.array(zResolvedOutcome),
+    paradoxesCascaded: z.int().gte(0),
+    cascadedEvents: z.array(zCascadedEvent).min(1).optional(),
+    myHand: z.array(zDealtHandCard),
+    standings: z.array(zEraStanding).optional()
+});
+
+export const zGameHistoryResponse = z.object({
+    gameId: z.uuid(),
+    eras: z.array(zGameHistoryEra)
+});
+
+/**
+ * How the game is won, fixed for the life of the game from its effective rules. Under TOTAL each ending names its winners by its own rule (normal victory, Timeline Collapse, Timeline Stabilization), as before this field existed. Under ERA_PLACEMENT every era awards match points by placement, and the highest cumulative match points select the winners; ties share the win. Abandonment, last-player-standing and abnormal endings follow the same rules under both formats.
+ */
+export const zVictoryRulesVictoryRules = z.object({
+    standingsFormat: z.enum(['TOTAL', 'ERA_PLACEMENT']),
+    placementAwards: z.array(z.int().gte(0)).min(1).max(4).optional(),
+    normalVictory: z.boolean(),
+    winScoreThreshold: z.int().gte(1).optional()
+});
+
 export const zPlayerGameStateResponse = z.object({
     gameId: z.uuid(),
     eraNumber: z.int(),
     winScoreThreshold: z.int().gte(1),
+    victory: zVictoryRulesVictoryRules.optional(),
     revision: z.int().gte(0).optional(),
     lastUpdatedAt: z.iso.datetime({ offset: true }).optional(),
     phase: zPhase,
@@ -482,10 +530,11 @@ export const zPlayerGameStateResponse = z.object({
     mySpecialBudgets: z.array(zSpecialBudget).optional(),
     myObjectiveProgress: zObjectiveProgress.optional(),
     result: zGameResult.optional(),
-    chain: zChainState.nullish()
+    chain: zChainState.nullish(),
+    cascadedEventIds: z.array(z.uuid()).optional()
 });
 
-export const zSpecialActionUnavailableReason = zEnumsSpecialActionUnavailableReason;
+export const zVictoryRules = zVictoryRulesVictoryRules;
 
 export const zGetGameStatePath = z.object({
     gameId: z.uuid()

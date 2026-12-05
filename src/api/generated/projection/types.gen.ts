@@ -44,6 +44,10 @@ export type PlayerInGame = {
      * Null until FactionRevealed.
      */
     faction?: EnumsFaction | null;
+    /**
+     * The player's cumulative era-placement match points, public to every participant: 0/1 before the first era is placed. Present only under ERA_PLACEMENT; absent under TOTAL.
+     */
+    matchPoints?: MatchPointsMatchPoints;
 };
 
 export type ActionSummary = {
@@ -70,6 +74,19 @@ export type ChainState = {
      * Current number of links in the chain.
      */
     length: number;
+    pendingLink?: PendingChainLink;
+    /**
+     * The event of every confirmed link of the chain, in link order, without repeats. Empty when the chain has no confirmed link.
+     */
+    confirmedEventIds?: Array<string>;
+};
+
+/**
+ * The outcome the Weaver's latest accepted Thread names, which the chain has not yet confirmed. It is a public fact, as the Thread that created it is broadcast. Absent while the chain has no pending link, and cleared when the link confirms, is invalidated, or the chain breaks or completes.
+ */
+export type PendingChainLink = {
+    eventId: string;
+    outcomeId: string;
 };
 
 /**
@@ -102,7 +119,13 @@ export type PhaseContext = {
      * Events affected by the open paradox-resolution phase, its only valid resolution targets, when paradoxOpen is true; absent otherwise.
      */
     affectedEventIds?: Array<string>;
+    /**
+     * Progress of the open action round; present only while an action round is open.
+     */
     actionRoundProgress?: SubmissionProgress;
+    /**
+     * Progress of the open paradox-resolution phase; present only while paradoxOpen is true.
+     */
     paradoxResolutionProgress?: SubmissionProgress;
 };
 
@@ -176,6 +199,9 @@ export type ExposeFact = {
      * 2 carries the exposed Round-1 signature; 3 reports whether behavior changed.
      */
     roundNumber: number;
+    /**
+     * The exposed Round-1 signature; present only for round 2 facts.
+     */
     signature?: ExposeSignature;
     /**
      * True when the target submitted a different qualifying signature in Round 3.
@@ -196,18 +222,40 @@ export type MySubmission = {
      * Action round for ACTION entries; null for every other window.
      */
     roundNumber?: number | null;
+    /**
+     * The decision window this entry recovers.
+     */
     window: SubmissionWindow;
     status: 'ACCEPTED';
+    /**
+     * The caller's choice in the window: CARD, SPECIAL or PASS for ACTION entries; CARD or PASS for PARADOX_RESOLUTION entries; absent for every other window. A pass appears to other players only as a neutral skip.
+     */
     choice?: SubmissionChoice;
+    /**
+     * The caller's own submitted card; present only when choice is CARD.
+     */
     card?: SubmittedCard;
+    /**
+     * The caller's own submitted special; present only when choice is SPECIAL.
+     */
     specialAction?: EnumsSpecialAction;
+    /**
+     * Every target the caller's own card or special named; absent for a pass and for a decision that named no target.
+     */
     targets?: SubmissionTargets;
+    /**
+     * Caller-only. Present only on the caller's own ACTION entry whose specialAction is ANNIHILATE and whose Annihilate a chain protection blocked, so the target stayed eligible. No other player's response carries it.
+     */
+    effect?: 'BLOCKED_BY_CHAIN_PROTECTION';
 };
 
 export type SubmittedCard = {
     cardInstanceId: string;
     cardType: EnumsCardType;
     grade: EnumsCardGrade;
+    /**
+     * The category the caller declared as a Decoy's disguise; present only for DECOY.
+     */
     disguiseCategory?: EnumsCardCategory;
 };
 
@@ -233,6 +281,9 @@ export type EligibleResolutionCard = {
 export type ActivistDeclarationMode = 'RALLY' | 'MOMENTUM';
 
 export type SpecialBudget = {
+    /**
+     * One of the caller's faction specials, including Seal when entitled.
+     */
     specialAction: EnumsSpecialAction;
     remainingUsesThisEra: number;
     remainingUsesThisGame: number;
@@ -257,6 +308,9 @@ export type SpecialActionAvailability = {
  * The caller's own cumulative progress toward their faction objective, computed by the owning projection from consumed events. Scoped to the caller alone: no other player's counts, secret picks, or streak state is ever included. Absent until the owner computes it and while the caller has no assigned faction. Thresholds are owner-populated from the effective rules configuration; clients SHALL use the transmitted threshold rather than hard-coding a constant.
  */
 export type ObjectiveProgress = {
+    /**
+     * The caller's assigned faction; mirrors myFaction when present.
+     */
     faction: EnumsFaction;
     /**
      * Caller-scoped cumulative progress. ERASERS: outcomes the caller annihilated. PROPHETS: events resolved as written. REVISIONISTS: eras the caller's secret outcome won. WEAVERS: current chain links (mirrors the public chain length). ACTIVISTS: current consecutive eras with a correct declaration. A stalled declaration breaks that streak. The owner computes streaks server-side so clients never reconstruct them from history.
@@ -279,11 +333,19 @@ export type GameWinner = {
      * How this winner met the win condition. Present for every winner of a WIN_CONDITION_MET ending and absent for every other ending.
      */
     winType?: 'SCORE_THRESHOLD' | 'FACTION_OBJECTIVE' | 'LAST_PLAYER_STANDING';
+    /**
+     * Every condition this winner met, ordered SCORE_THRESHOLD before FACTION_OBJECTIVE. Present exactly when winType is SCORE_THRESHOLD or FACTION_OBJECTIVE; absent for LAST_PLAYER_STANDING and every special ending.
+     */
+    winConditions?: Array<EnumsWinCondition>;
 };
 
 export type FinalScore = {
     playerId: string;
     score: number;
+    /**
+     * The player's final cumulative match points. Present only under ERA_PLACEMENT.
+     */
+    matchPoints?: MatchPointsMatchPoints;
 };
 
 /**
@@ -306,9 +368,13 @@ export type PlayerGameStateResponse = {
     gameId: string;
     eraNumber: number;
     /**
-     * Total score at or above which a player qualifies for normal victory at an era boundary. Identical for every participant, present in every phase whether or not the caller has an assigned faction, and equal to the value carried by GameStarted for this game. Distinct from the per-faction objective threshold; consumers SHALL use this transmitted value and never hard-code it.
+     * Total score at or above which a player qualifies for normal victory at an era boundary. Identical for every participant, present in every phase whether or not the caller has an assigned faction, and equal to the value carried by GameStarted for this game. Distinct from the per-faction objective threshold; consumers SHALL use this transmitted value and never hard-code it. Superseded by victory, which carries the threshold only when normal victory is on; read victory when it is present.
      */
     winScoreThreshold: number;
+    /**
+     * How this game is won, public to every participant. Present whenever the game's start fact carried it.
+     */
+    victory?: VictoryRulesVictoryRules;
     /**
      * Monotonic freshness marker for this game's projection. Clients SHALL use it only to detect staleness between polls of the same game (a larger value means a newer view) and SHALL NOT infer global or cross-topic event order from it. Absent until the owning service computes it; when absent, poll again rather than assuming the view is current.
      */
@@ -405,12 +471,19 @@ export type PlayerGameStateResponse = {
      * Remaining uses for the caller's own special actions, including per-era and game-wide budgets (for example Seal). Scoped to the caller alone; opponent availability is never exposed.
      */
     mySpecialBudgets?: Array<SpecialBudget>;
+    /**
+     * The caller's own progress toward their faction objective, including per-era and streak-based objectives that history alone cannot reconstruct. Scoped to the caller alone.
+     */
     myObjectiveProgress?: ObjectiveProgress;
     result?: GameResult;
     /**
      * The current Weaver chain's status and link count, identical for every participant. Null when no chain has been created yet, or after the game has ended. Never includes any player-identifying field, before or after FactionRevealed.
      */
     chain?: ChainState | null;
+    /**
+     * Every distinct event that has cascaded in the game so far, in the order each first cascaded. Empty when no event has cascaded.
+     */
+    cascadedEventIds?: Array<string>;
 };
 
 export type DealtHandCard = {
@@ -495,6 +568,24 @@ export type ActionFamily = EnumsActionFamily;
 
 export type ParadoxType = EnumsParadoxType;
 
+export type WinCondition = EnumsWinCondition;
+
+export type MatchPoints = MatchPointsMatchPoints;
+
+export type VictoryRules = VictoryRulesVictoryRules;
+
+export type EraStanding = {
+    playerId: string;
+    /**
+     * The points the player scored in this era.
+     */
+    eraScore: number;
+    /**
+     * The match points this era awarded the player; tied players share their places' awards.
+     */
+    eraAward: MatchPointsMatchPoints;
+};
+
 export type ResolvedOutcome = {
     eventId: string;
     title: string;
@@ -522,6 +613,10 @@ export type GameHistoryEra = {
      * Cards dealt to the authenticated caller for this era. Always present; empty when the caller has no recorded hand for the era. Never contains another player's cards.
      */
     myHand: Array<DealtHandCard>;
+    /**
+     * The era's placement standings, public to every participant: one entry per player the game started with, in seat order. Present only under ERA_PLACEMENT; absent under TOTAL.
+     */
+    standings?: Array<EraStanding>;
 };
 
 export type GameHistoryResponse = {
@@ -570,6 +665,35 @@ export type EnumsParadoxType = 'DEAD_HEAT' | 'IMPOSSIBLE_ERASURE' | 'CHAIN_CONFL
 export type EnumsSpecialAction = 'ANNIHILATE' | 'CORRUPT' | 'CASCADE' | 'FORESIGHT' | 'SEAL' | 'FULFILLMENT' | 'REWRITE' | 'MIMIC' | 'OBSCURE' | 'THREAD' | 'TAPESTRY' | 'REWEAVE' | 'RALLY' | 'EXPOSE' | 'MOMENTUM';
 
 export type EnumsSpecialActionUnavailableReason = 'JAMMED' | 'DECLARATION_WINDOW_ONLY' | 'NOT_ELIGIBLE_THIS_ERA' | 'NOT_ELIGIBLE_THIS_ROUND' | 'GAME_BUDGET_EXHAUSTED' | 'ERA_BUDGET_EXHAUSTED';
+
+export type EnumsWinCondition = 'SCORE_THRESHOLD' | 'FACTION_OBJECTIVE';
+
+/**
+ * An exact, non-negative number of era-placement match points, written as a fraction in lowest terms. The denominator divides 60, because at most five seats share integer awards. Equal values have equal fields, so a tie is exact. Compare two values by cross-multiplication and never round them.
+ */
+export type MatchPointsMatchPoints = {
+    numerator: number;
+    denominator: number;
+};
+
+/**
+ * How the game is won, fixed for the life of the game from its effective rules. Under TOTAL each ending names its winners by its own rule (normal victory, Timeline Collapse, Timeline Stabilization), as before this field existed. Under ERA_PLACEMENT every era awards match points by placement, and the highest cumulative match points select the winners; ties share the win. Abandonment, last-player-standing and abnormal endings follow the same rules under both formats.
+ */
+export type VictoryRulesVictoryRules = {
+    standingsFormat: 'TOTAL' | 'ERA_PLACEMENT';
+    /**
+     * Match points awarded to the first, second and later places of an era, non-increasing. Only eligible seats place: a seat that has not abandoned and scored above 0 in the era. They are ranked by era score, and a place past the end of this list awards 0. Seats tied on era score share the places they occupy, each receiving the mean of those places' awards: under [2, 1], two seats tied for second receive 1/2 each. Present only under ERA_PLACEMENT.
+     */
+    placementAwards?: Array<number>;
+    /**
+     * True when reaching the score threshold or a faction objective at an era boundary ends the game. Always false under ERA_PLACEMENT.
+     */
+    normalVictory: boolean;
+    /**
+     * Total score at or above which a player qualifies for normal victory. Present only when normalVictory is true.
+     */
+    winScoreThreshold?: number;
+};
 
 export type GetGameStateData = {
     body?: never;

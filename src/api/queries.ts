@@ -6,7 +6,7 @@
 
 import { queryOptions } from '@tanstack/react-query'
 import type { AuthenticatedFetchFn } from './client'
-import { getGameState, type GameStateView } from './projection'
+import { getGameHistory, getGameState, type GameStateView } from './projection'
 import { getScores, getScoresHistory } from './scoring'
 import { getLobby } from './session'
 import { shouldApplyGameState } from '../game/reconciliation'
@@ -23,6 +23,7 @@ export const queryKeys = {
   perspective: (perspective: string) => [...queryKeys.all, perspective] as const,
   lobby: (perspective: string, lobbyId: string) => [...queryKeys.perspective(perspective), 'lobby', lobbyId] as const,
   gameState: (perspective: string, gameId: string) => [...queryKeys.perspective(perspective), 'game-state', gameId] as const,
+  gameHistory: (perspective: string, gameId: string) => [...queryKeys.perspective(perspective), 'game-history', gameId] as const,
   scores: (perspective: string, gameId: string) => [...queryKeys.perspective(perspective), 'scores', gameId] as const,
   scoresHistory: (perspective: string, gameId: string) => [...queryKeys.perspective(perspective), 'scores-history', gameId] as const,
 }
@@ -55,6 +56,13 @@ export function scoresQuery(scope: QueryScope, gameId: string) {
   return queryOptions({
     queryKey: queryKeys.scores(scope.perspective, gameId),
     queryFn: ({ signal }) => getScores(scope.fetchFn, scope.apiBaseUrl, gameId, { signal }),
+  })
+}
+
+export function gameHistoryQuery(scope: QueryScope, gameId: string) {
+  return queryOptions({
+    queryKey: queryKeys.gameHistory(scope.perspective, gameId),
+    queryFn: ({ signal }) => getGameHistory(scope.fetchFn, scope.apiBaseUrl, gameId, { signal }),
   })
 }
 

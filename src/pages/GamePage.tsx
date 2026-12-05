@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { useActionSubmission } from '../action/useActionSubmission'
+import { gameHistoryQuery } from '../api/queries'
 import { toBoardView } from '../board/boardView'
 import { FactionIllustration } from '../illustrations/catalog'
 import { AppShell } from '../components/AppShell'
@@ -37,6 +39,11 @@ function GamePage({ gameId }: { readonly gameId: string }) {
   const paradox = useParadoxResolution({ apiBaseUrl, fetchFn, gameState })
   const roundSummary = useRoundSummary({ gameState })
   const board = useMemo(() => (gameState.state ? toBoardView(gameState.state, ownPlayerId) : null), [gameState.state, ownPlayerId])
+  const eraHistory = useQuery({
+    ...gameHistoryQuery({ perspective: perspectiveKey, apiBaseUrl, fetchFn }, gameId),
+    enabled: board?.faction.usesEraPlacement === true,
+    refetchInterval: 10000,
+  })
 
   return (
     <div className="game-page">
@@ -65,6 +72,8 @@ function GamePage({ gameId }: { readonly gameId: string }) {
         paradox={isLobbyGame ? paradox : null}
         declaration={isLobbyGame ? declaration : null}
         roundSummary={roundSummary}
+        eraHistory={eraHistory.data}
+        onRetryEraHistory={eraHistory.isError ? () => void eraHistory.refetch() : undefined}
         results={results}
         ownPlayerId={ownPlayerId}
       />

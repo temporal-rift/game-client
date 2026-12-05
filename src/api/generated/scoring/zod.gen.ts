@@ -10,33 +10,11 @@ export const zFaction = z.enum([
     'ACTIVISTS'
 ]);
 
-export const zPlayerScore = z.object({
-    playerId: z.uuid(),
-    playerName: z.string(),
-    score: z.int(),
-    faction: zFaction.optional()
-});
-
-export const zScoresResponse = z.object({
-    gameId: z.uuid(),
-    eraNumber: z.int(),
-    scores: z.array(zPlayerScore)
-});
-
 export const zScoreDelta = z.object({
     playerId: z.uuid(),
     pointsDelta: z.int(),
-    reason: z.string().optional()
-});
-
-export const zEraHistory = z.object({
-    eraNumber: z.int(),
-    deltas: z.array(zScoreDelta)
-});
-
-export const zScoresHistoryResponse = z.object({
-    gameId: z.uuid(),
-    history: z.array(zEraHistory)
+    reason: z.string().optional(),
+    suppressedBy: z.string().optional()
 });
 
 export const zProblemDetail = z.object({
@@ -53,6 +31,48 @@ export const zProblemDetail = z.object({
         header: z.string().max(1024).optional(),
         code: z.string().max(50).optional()
     })).max(1000).optional()
+});
+
+/**
+ * An exact, non-negative number of era-placement match points, written as a fraction in lowest terms. The denominator divides 60, because at most five seats share integer awards. Equal values have equal fields, so a tie is exact. Compare two values by cross-multiplication and never round them.
+ */
+export const zMatchPointsMatchPoints = z.object({
+    numerator: z.int().gte(0),
+    denominator: z.int().gte(1).lte(60)
+});
+
+export const zPlayerScore = z.object({
+    playerId: z.uuid(),
+    playerName: z.string(),
+    score: z.int(),
+    faction: zFaction.optional(),
+    matchPoints: zMatchPointsMatchPoints.optional()
+});
+
+export const zScoresResponse = z.object({
+    gameId: z.uuid(),
+    eraNumber: z.int(),
+    scores: z.array(zPlayerScore)
+});
+
+export const zMatchPoints = zMatchPointsMatchPoints;
+
+export const zEraStanding = z.object({
+    playerId: z.uuid(),
+    eraScore: z.int(),
+    eraAward: zMatchPointsMatchPoints,
+    matchPoints: zMatchPointsMatchPoints
+});
+
+export const zEraHistory = z.object({
+    eraNumber: z.int(),
+    deltas: z.array(zScoreDelta),
+    standings: z.array(zEraStanding).optional()
+});
+
+export const zScoresHistoryResponse = z.object({
+    gameId: z.uuid(),
+    history: z.array(zEraHistory)
 });
 
 export const zGetScoresPath = z.object({
