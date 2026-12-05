@@ -493,7 +493,6 @@ export const zVictoryRulesVictoryRules = z.object({
 export const zPlayerGameStateResponse = z.object({
     gameId: z.uuid(),
     eraNumber: z.int(),
-    winScoreThreshold: z.int().gte(1),
     victory: zVictoryRulesVictoryRules.optional(),
     revision: z.int().gte(0).optional(),
     lastUpdatedAt: z.iso.datetime({ offset: true }).optional(),

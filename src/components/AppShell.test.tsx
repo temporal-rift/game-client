@@ -16,7 +16,7 @@ function liveState(overrides: Partial<GameStateView> = {}): GameStateView {
     roundNumber: 2,
     myFaction: 'PROPHETS',
     myScore: 8,
-    winScoreThreshold: 20,
+    victory: { standingsFormat: 'TOTAL', normalVictory: true, winScoreThreshold: 20 },
     players: [
       { playerId: 'p-me', playerName: 'Ana', score: 8, isConnected: true, faction: null },
       { playerId: 'p-bo', playerName: 'Bo', score: 6, isConnected: true, faction: null },
