@@ -39,16 +39,16 @@ describe('era scoring on the board', () => {
     expect(screen.queryByText(/to win/)).toBeNull()
   })
 
-  it('prefers the nested threshold and falls back to the flat threshold when applicable', () => {
+  it('reads the race only from victory and hides it when off or absent', () => {
     const { rerender } = render(board({ victory: { standingsFormat: 'TOTAL', normalVictory: true, winScoreThreshold: 25 } }))
     expect(screen.getByText('/ 25 to win')).toBeVisible()
     expect(screen.queryByText(/match points/)).toBeNull()
     rerender(board({ victory: { standingsFormat: 'TOTAL', normalVictory: true } }))
-    expect(screen.getByText('/ 20 to win')).toBeVisible()
+    expect(screen.queryByText(/to win/)).toBeNull()
     rerender(board({ victory: { standingsFormat: 'TOTAL', normalVictory: false } }))
     expect(screen.queryByText(/to win/)).toBeNull()
-    rerender(board({}))
-    expect(screen.getByText('/ 20 to win')).toBeVisible()
+    rerender(board({ victory: undefined }))
+    expect(screen.queryByText(/to win/)).toBeNull()
   })
 
   it('shows only published era awards and only the caller’s blocked Annihilate', () => {

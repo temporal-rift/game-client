@@ -14,7 +14,7 @@ describe('FactionIntelPanel', () => {
     const { container } = renderFaction({
       myFaction: 'PROPHETS',
       myScore: 8,
-      winScoreThreshold: 20,
+      victory: { standingsFormat: 'TOTAL', normalVictory: true, winScoreThreshold: 20 },
       mySpecialActions: ['SEAL', 'FORESIGHT'],
       mySpecialBudgets: [{ specialAction: 'SEAL', remainingUsesThisEra: 1, remainingUsesThisGame: 2 }],
     })

@@ -194,7 +194,7 @@ function factionFrom(state: GameStateView, knowledge: ReadyKnowledge): BoardFact
     faction,
     factionName: faction ? factionDisplayName(faction) : null,
     score: state.myScore,
-    winScoreThreshold: showsThreshold ? (victory?.winScoreThreshold ?? state.winScoreThreshold) : null,
+    winScoreThreshold: showsThreshold ? (victory?.winScoreThreshold ?? null) : null,
     usesEraPlacement: victory?.standingsFormat === 'ERA_PLACEMENT',
     earnedKnowledge: knowledge.revealedKnowledge,
     specials: faction

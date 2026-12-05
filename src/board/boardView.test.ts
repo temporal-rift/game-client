@@ -77,7 +77,7 @@ describe('toBoardView', () => {
     const state = baseGameState({
       myFaction: 'PROPHETS',
       myScore: 8,
-      winScoreThreshold: 25,
+      victory: { standingsFormat: 'TOTAL', normalVictory: true, winScoreThreshold: 25 },
       mySpecialActions: ['FORESIGHT', 'SEAL', 'FULFILLMENT'],
       mySpecialBudgets: [
         { specialAction: 'SEAL', remainingUsesThisEra: 1, remainingUsesThisGame: 2 },

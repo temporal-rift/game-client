@@ -368,10 +368,6 @@ export type PlayerGameStateResponse = {
     gameId: string;
     eraNumber: number;
     /**
-     * Total score at or above which a player qualifies for normal victory at an era boundary. Identical for every participant, present in every phase whether or not the caller has an assigned faction, and equal to the value carried by GameStarted for this game. Distinct from the per-faction objective threshold; consumers SHALL use this transmitted value and never hard-code it. Superseded by victory, which carries the threshold only when normal victory is on; read victory when it is present.
-     */
-    winScoreThreshold: number;
-    /**
      * How this game is won, public to every participant. Present whenever the game's start fact carried it.
      */
     victory?: VictoryRulesVictoryRules;
