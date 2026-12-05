@@ -187,17 +187,15 @@ function playersFrom(state: GameStateView, currentPlayerId: string | null, knowl
 
 function factionFrom(state: GameStateView, knowledge: ReadyKnowledge): BoardFaction {
   const faction = state.myFaction ?? null
+  const { victory } = state
+  const showsThreshold = !victory || (victory.standingsFormat === 'TOTAL' && victory.normalVictory)
   const budgets = new Map((state.mySpecialBudgets ?? []).map((budget) => [budget.specialAction, budget]))
   return {
     faction,
     factionName: faction ? factionDisplayName(faction) : null,
     score: state.myScore,
-    winScoreThreshold: state.victory
-      ? state.victory.standingsFormat === 'TOTAL' && state.victory.normalVictory
-        ? state.victory.winScoreThreshold ?? state.winScoreThreshold
-        : null
-      : state.winScoreThreshold,
-    usesEraPlacement: state.victory?.standingsFormat === 'ERA_PLACEMENT',
+    winScoreThreshold: showsThreshold ? (victory?.winScoreThreshold ?? state.winScoreThreshold) : null,
+    usesEraPlacement: victory?.standingsFormat === 'ERA_PLACEMENT',
     earnedKnowledge: knowledge.revealedKnowledge,
     specials: faction
       ? (state.mySpecialActions ?? []).map((specialAction) => {
