@@ -8,7 +8,8 @@
 
 import { cardDisplayName, cardEffectSummary, specialDisplayName } from '../action/actionRules'
 import type { CardGrade, CardType, Faction, SpecialAction } from '../api/action'
-import { ACTION_ROUNDS_PER_ERA, type ActiveEvent, type GameStateView, type Phase, type PublicBandEvent, type SubmissionProgress } from '../api/projection'
+import { ACTION_ROUNDS_PER_ERA, type ActiveEvent, type GameStateView, type MatchPoints, type Phase, type PublicBandEvent, type SubmissionProgress } from '../api/projection'
+import { compareMatchPoints } from '../game/matchPoints'
 import { nameFor, playerNameLookup } from '../game/playerNames'
 import { toProbabilityBand, type ProbabilityBand } from '../game/publicBands'
 import { selectKnowledgeView, type DeclarationEntry, type ExposeFactEntry, type KnowledgeView, type RevealedKnowledgeEntry, type RevealedProbabilityOutcome } from '../knowledge/knowledgeView'
@@ -34,6 +35,8 @@ export interface BoardPlayer {
   readonly playerId: string
   readonly name: string
   readonly score: number
+  readonly matchPoints?: MatchPoints
+  readonly place?: number
   readonly isCurrentPlayer: boolean
   /** Null while the faction is hidden from the caller. */
   readonly factionName: string | null
@@ -52,7 +55,8 @@ export interface BoardFaction {
   readonly faction: Faction | null
   readonly factionName: string | null
   readonly score: number
-  readonly winScoreThreshold: number
+  readonly winScoreThreshold: number | null
+  readonly usesEraPlacement: boolean
   readonly specials: readonly BoardSpecial[]
   readonly earnedKnowledge: readonly RevealedKnowledgeEntry[]
 }
@@ -101,6 +105,7 @@ export interface BoardView {
   /** Null while no decision window reports progress. */
   readonly roundStatus: BoardRoundStatus | null
   readonly hand: readonly BoardHandCard[]
+  readonly blockedAnnihilates: readonly { readonly eraNumber: number; readonly roundNumber?: number | null }[]
 }
 
 const PHASE_LABELS: Readonly<Record<Phase, string>> = {
@@ -151,19 +156,33 @@ function headerFrom(state: GameStateView): BoardHeader {
 
 function playersFrom(state: GameStateView, currentPlayerId: string | null, knowledge: ReadyKnowledge): readonly BoardPlayer[] {
   const names = playerNameLookup(state)
-  return state.players.map(({ playerId, score, faction }) => {
+  const usesEraPlacement = state.victory?.standingsFormat === 'ERA_PLACEMENT'
+  const players = state.players.map(({ playerId, score, faction, matchPoints }): BoardPlayer => {
     const isCurrentPlayer = playerId === currentPlayerId
     const visibleFaction = isCurrentPlayer ? (state.myFaction ?? faction ?? null) : (faction ?? null)
     return {
       playerId,
       name: nameFor(playerId, names),
       score,
+      matchPoints: usesEraPlacement ? matchPoints ?? undefined : undefined,
       isCurrentPlayer,
       factionName: visibleFaction ? factionDisplayName(visibleFaction) : null,
       declarations: knowledge.declarations.filter((entry) => entry.playerId === playerId),
       exposeFacts: knowledge.exposeFacts.filter((entry) => entry.targetPlayerId === playerId),
     }
   })
+  if (!usesEraPlacement) return players
+
+  const ranked = players.flatMap((player) => player.matchPoints ? [{ player, points: player.matchPoints }] : [])
+    .sort((left, right) => compareMatchPoints(right.points, left.points))
+  let place = 1
+  return [
+    ...ranked.map(({ player, points }, index) => {
+      if (index > 0 && compareMatchPoints(points, ranked[index - 1].points) !== 0) place = index + 1
+      return { ...player, place }
+    }),
+    ...players.filter((player) => player.matchPoints === undefined),
+  ]
 }
 
 function factionFrom(state: GameStateView, knowledge: ReadyKnowledge): BoardFaction {
@@ -173,7 +192,12 @@ function factionFrom(state: GameStateView, knowledge: ReadyKnowledge): BoardFact
     faction,
     factionName: faction ? factionDisplayName(faction) : null,
     score: state.myScore,
-    winScoreThreshold: state.winScoreThreshold,
+    winScoreThreshold: state.victory
+      ? state.victory.standingsFormat === 'TOTAL' && state.victory.normalVictory
+        ? state.victory.winScoreThreshold ?? null
+        : null
+      : state.winScoreThreshold,
+    usesEraPlacement: state.victory?.standingsFormat === 'ERA_PLACEMENT',
     earnedKnowledge: knowledge.revealedKnowledge,
     specials: faction
       ? (state.mySpecialActions ?? []).map((specialAction) => {
@@ -257,5 +281,9 @@ export function toBoardView(state: GameStateView, currentPlayerId: string | null
     events: eventsFrom(state, knowledge),
     roundStatus: roundStatusFrom(state, currentPlayerId),
     hand: handFrom(state),
+    blockedAnnihilates: (state.mySubmissions ?? [])
+      .filter((submission) => submission.window === 'ACTION' && submission.specialAction === 'ANNIHILATE'
+        && submission.effect === 'BLOCKED_BY_CHAIN_PROTECTION')
+      .map(({ eraNumber, roundNumber }) => ({ eraNumber, roundNumber })),
   }
 }

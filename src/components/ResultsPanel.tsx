@@ -1,4 +1,5 @@
 import { endReasonLabel, scoreReasonLabel, type ResultsView, winTypeLabel } from '../results/resultsView'
+import { formatMatchPoints } from '../game/matchPoints'
 import { RiftMark } from './icons'
 
 interface ResultsPanelProps {
@@ -34,6 +35,7 @@ function WinnerList({ view, ownPlayerId }: { readonly view: Extract<ResultsView,
           <strong>{displayName(winner.playerId, winner.playerName, ownPlayerId)}</strong>
           {winner.faction ? <span> · {winner.faction}</span> : <span> · faction withheld</span>}
           <span> · {winner.score} points</span>
+          {winner.matchPoints && <span> · {formatMatchPoints(winner.matchPoints)} match points</span>}
           {winTypeLabel(winner.winType) && <span> · {winTypeLabel(winner.winType)}</span>}
         </li>
       ))}
@@ -85,6 +87,7 @@ export function ResultsPanel({ view, ownPlayerId, error, isRefreshing, onRefresh
           <li key={entry.playerId} className={entry.isWinner ? 'is-winner' : undefined}>
             <span>{displayName(entry.playerId, entry.playerName, ownPlayerId)}</span>
             <span> · {entry.score} points</span>
+            {entry.matchPoints && <span> · {formatMatchPoints(entry.matchPoints)} match points</span>}
             {entry.isWinner && <span> · winner</span>}
             <span> · {factionLabel(entry.faction, view.isRevealed)}</span>
           </li>
@@ -106,6 +109,9 @@ export function ResultsPanel({ view, ownPlayerId, error, isRefreshing, onRefresh
                 <span>· {scoreReasonLabel(explanation.reason)}</span>
               ) : (
                 <span>· reason withheld to protect hidden information</span>
+              )}
+              {explanation.suppressedBy && (
+                <span> · Counted once: {explanation.isOwn ? 'your' : 'their'} best Eraser result this era was {scoreReasonLabel(explanation.suppressedBy)}</span>
               )}
             </li>
           ))}
