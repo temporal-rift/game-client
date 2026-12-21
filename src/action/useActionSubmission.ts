@@ -102,6 +102,11 @@ function roundKeyFor({ gameId, eraNumber, roundNumber }: Pick<RoundSubmission, '
   return `${gameId}:${eraNumber}:${roundNumber}`
 }
 
+function activeRoundKey(state: GameStateSession['state'], ownPlayerId: string | null): string | null {
+  const view = selectActionRoundView(state, ownPlayerId)
+  return view.kind === 'open' ? roundKeyFor(view) : null
+}
+
 function requestFor(draft: Exclude<ActionDraft, { kind: 'none' }>): SubmitActionRequest {
   switch (draft.kind) {
     case 'card':
@@ -241,13 +246,17 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
       const accepted = submissionAccepted(reconciled, submission)
       const ready = actorReady(reconciled, submission, ownPlayerId)
       const isServerAnswer = error instanceof ApiProblemError
-      if (isServerAnswer || (!accepted && !ready)) {
+      const submittedRoundKey = roundKeyFor(submission)
+      // Refresh can advance the projection before React commits the corresponding render.
+      const roundStillActive = activeRoundKeyRef.current === submittedRoundKey
+        && (reconciled === null || activeRoundKey(reconciled, ownPlayerId) === submittedRoundKey)
+      if (isServerAnswer || (roundStillActive && !accepted && !ready)) {
         const slot = isServerAnswer ? error.slot : null
         const slotName = slot === 'CARD' ? 'Card' : 'Faction'
         const label = slot ? `${slotName} slot: ` : ''
         setRejection({ message: label + actionErrorMessage(error), code: isServerAnswer ? error.code : null })
       }
-      if (activeRoundKeyRef.current !== roundKeyFor(submission)) return
+      if (!roundStillActive) return
       if (accepted || ready) {
         awaitingProjection()
       } else {

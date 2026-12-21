@@ -207,6 +207,23 @@ describe('playing an action on the board', () => {
     expect(screen.queryByText('Card slot · Empty')).not.toBeInTheDocument()
   })
 
+  it('does not show a stale transport rejection when refresh opens the next round', async () => {
+    const user = userEvent.setup()
+    const plan = { cardAvailable: true, specialAvailable: true }
+    const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: plan, readyPlayerIds: [BO] })
+    const refreshed = roundState({ actionMode: 'TWO_SLOT', revision: 2, phase: 'ACTION_ROUND_3', roundNumber: 3, myRoundPlan: plan, readyPlayerIds: [] })
+    const { fetchMock } = renderBoard({ initial, refreshed, respond: () => { throw new Error('connection lost') } })
+    await user.click(screen.getByRole('button', { name: 'Pass' }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    await screen.findByText(/Era 1 · Round 3 · one card and one faction special/)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Commit round plan' })).toBeDisabled()
+    await user.click(handCard(/Push/))
+    await user.click(within(screen.getByRole('list', { name: 'Reactor ignition outcomes' })).getByRole('button', { name: /Ignition fails/ }))
+    expect(screen.getByRole('button', { name: 'Commit round plan' })).toBeEnabled()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('discards an expired draft and shows the published neutral skip', async () => {
     const user = userEvent.setup()
     const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [BO] })
