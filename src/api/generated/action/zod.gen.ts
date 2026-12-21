@@ -41,6 +41,14 @@ export const zRoundSlotTarget = z.object({
     slot: z.enum(['CARD', 'SPECIAL'])
 });
 
+/**
+ * The immutable catalog coordinate of a privately previewed future outcome.
+ */
+export const zForesightReservation = z.object({
+    catalogEventId: z.uuid(),
+    outcomeIndex: z.int().gte(0).lte(2)
+});
+
 export const zSubmitRoundPlanResponse = z.object({
     planId: z.uuid(),
     status: z.enum(['LOCKED'])
@@ -188,14 +196,33 @@ export const zEnumsSpecialAction = z.enum([
 
 export const zSpecialAction = zEnumsSpecialAction;
 
+export const zSpecialActionRequest = zSubmitActionRequest.and(z.object({
+    specialAction: zEnumsSpecialAction,
+    sourceEventId: z.uuid().optional(),
+    sourceOutcomeId: z.uuid().optional(),
+    targetEventId: z.uuid().optional(),
+    targetOutcomeId: z.uuid().optional(),
+    targetPlayerId: z.uuid().optional(),
+    actionType: z.literal('SPECIAL')
+}));
+
+export const zForesightModeForesightMode = z.enum([
+    'WRITE_AND_PREVIEW',
+    'WRITE',
+    'PREVIEW_ONLY',
+    'RESERVE'
+]);
+
 /**
- * RALLY and MOMENTUM use the separate declaration operation.
+ * RALLY and MOMENTUM use the separate declaration operation. Objective-mode FORESIGHT requires foresightMode. WRITE and WRITE_AND_PREVIEW target a current event and outcome. PREVIEW_ONLY has no target; RESERVE uses only reservation. Other specials and legacy plans omit foresightMode and reservation.
  */
 export const zRoundPlanSpecial = z.object({
     specialAction: zEnumsSpecialAction,
     targetEventId: z.uuid().optional(),
     targetOutcomeId: z.uuid().optional(),
-    targetPlayerId: z.uuid().optional()
+    targetPlayerId: z.uuid().optional(),
+    foresightMode: zForesightModeForesightMode.optional(),
+    reservation: zForesightReservation.optional()
 });
 
 /**
@@ -207,15 +234,7 @@ export const zSubmitRoundPlanRequest = z.object({
     special: zRoundPlanSpecial.optional()
 });
 
-export const zSpecialActionRequest = zSubmitActionRequest.and(z.object({
-    specialAction: zEnumsSpecialAction,
-    sourceEventId: z.uuid().optional(),
-    sourceOutcomeId: z.uuid().optional(),
-    targetEventId: z.uuid().optional(),
-    targetOutcomeId: z.uuid().optional(),
-    targetPlayerId: z.uuid().optional(),
-    actionType: z.literal('SPECIAL')
-}));
+export const zForesightMode = zForesightModeForesightMode;
 
 export const zDeclineDeclarationPath = z.object({
     gameId: z.uuid(),

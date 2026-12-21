@@ -70,14 +70,26 @@ export type RoundSlotTarget = {
 };
 
 /**
- * RALLY and MOMENTUM use the separate declaration operation.
+ * RALLY and MOMENTUM use the separate declaration operation. Objective-mode FORESIGHT requires foresightMode. WRITE and WRITE_AND_PREVIEW target a current event and outcome. PREVIEW_ONLY has no target; RESERVE uses only reservation. Other specials and legacy plans omit foresightMode and reservation.
  */
 export type RoundPlanSpecial = {
     specialAction: EnumsSpecialAction;
     targetEventId?: string;
     targetOutcomeId?: string;
     targetPlayerId?: string;
+    foresightMode?: ForesightModeForesightMode;
+    reservation?: ForesightReservation;
 };
+
+/**
+ * The immutable catalog coordinate of a privately previewed future outcome.
+ */
+export type ForesightReservation = {
+    catalogEventId: string;
+    outcomeIndex: number;
+};
+
+export type ForesightMode = ForesightModeForesightMode;
 
 export type SubmitRoundPlanResponse = {
     planId: string;
@@ -281,6 +293,8 @@ export type ProblemDetail = {
 export type EnumsCardCategory = 'PROBABILITY_SHIFTER' | 'INFORMATION' | 'DISRUPTION' | 'PARADOX';
 
 export type EnumsSpecialAction = 'ANNIHILATE' | 'CORRUPT' | 'CASCADE' | 'FORESIGHT' | 'SEAL' | 'FULFILLMENT' | 'REWRITE' | 'MIMIC' | 'OBSCURE' | 'THREAD' | 'TAPESTRY' | 'REWEAVE' | 'RALLY' | 'EXPOSE' | 'MOMENTUM';
+
+export type ForesightModeForesightMode = 'WRITE_AND_PREVIEW' | 'WRITE' | 'PREVIEW_ONLY' | 'RESERVE';
 
 export type DeclineDeclarationData = {
     body?: never;
