@@ -5,8 +5,8 @@ interface RoundSummaryPanelProps {
 }
 
 /**
- * Renders the most recently completed round's public summary: one entry per
- * participant with only the published typed category and family. Card
+ * Renders the most recently completed round's public summary with only the
+ * published typed category and family. Card
  * entries show category and family, faction specials show family with no
  * category, and skips show neither. Never renders a card type, grade,
  * special name, faction, or target.
@@ -32,7 +32,7 @@ export function RoundSummaryPanel({ view }: RoundSummaryPanelProps) {
       ) : (
         <ul aria-label="Round summary entries">
           {view.entries.map((entry) => (
-            <li key={entry.playerId}>
+            <li key={`${entry.playerId}:${entry.kind}`}>
               {entry.kind === 'card' && (
                 <span>
                   <strong>{entry.playerName}</strong> · {entry.categoryLabel} · {entry.familyLabel}

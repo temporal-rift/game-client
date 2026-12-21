@@ -364,6 +364,47 @@ export type GameResult = {
     revealBoundary: 'FACTIONS_AND_SCORES_PUBLIC';
 };
 
+/**
+ * Caller-only current round state. The accepted plan ID identifies a locked plan.
+ */
+export type ActorRoundPlan = {
+    cardAvailable: boolean;
+    specialAvailable: boolean;
+    planId?: string;
+    card?: ActorRoundPlanCard;
+    special?: ActorRoundPlanSpecial;
+    declaration?: ActorRoundPlanDeclaration;
+};
+
+export type ActorRoundPlanCard = {
+    cardInstanceId: string;
+    targetEventId?: string;
+    sourceOutcomeId?: string;
+    targetOutcomeId?: string;
+    targetPlayerId?: string;
+    targetEventIds?: Array<string>;
+    nullifyTargets?: Array<RoundSlotTarget>;
+    disguiseCategory?: EnumsCardCategory;
+};
+
+export type ActorRoundPlanSpecial = {
+    specialAction: EnumsSpecialAction;
+    targetEventId?: string;
+    targetOutcomeId?: string;
+    targetPlayerId?: string;
+};
+
+export type ActorRoundPlanDeclaration = {
+    mode: 'RALLY' | 'MOMENTUM';
+    targetEventId: string;
+    targetOutcomeId: string;
+};
+
+export type RoundSlotTarget = {
+    playerId: string;
+    slot: 'CARD' | 'SPECIAL';
+};
+
 export type PlayerGameStateResponse = {
     gameId: string;
     eraNumber: number;
@@ -459,6 +500,18 @@ export type PlayerGameStateResponse = {
      * Public Expose outcomes for the current era: the exposed Round-1 signature and whether the target's behavior changed in Round 3. Contains no Round-3 signature.
      */
     exposeFacts?: Array<ExposeFact>;
+    /**
+     * Omitted for legacy producers. Absence indicates single-slot mode.
+     */
+    actionMode?: 'SINGLE_SLOT' | 'TWO_SLOT';
+    /**
+     * Present only in the caller's two-slot action round.
+     */
+    myRoundPlan?: ActorRoundPlan;
+    /**
+     * Public ready flags for the current two-slot action round.
+     */
+    readyPlayerIds?: Array<string>;
     /**
      * The caller's own accepted decisions (hand selection, declaration, action-round and paradox-resolution choices, including passes) with the caller's own card or special detail, for recovery after reload. Never includes another player's decisions, resolved or not.
      */

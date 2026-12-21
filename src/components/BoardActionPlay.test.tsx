@@ -6,6 +6,7 @@ import type { AuthenticatedFetchFn, GameStateView } from '../api/projection'
 import { useActionSubmission } from '../action/useActionSubmission'
 import { toBoardView } from '../board/boardView'
 import { hasAcceptedSubmission } from '../game/reconciliation'
+import { selectRoundSummaryView } from '../round-summary/roundSummaryView'
 import type { GameStateSession } from '../game/useGameState'
 import { gameStatePayload } from '../test/gameStatePayload'
 import { renderWithQueries } from '../test/renderWithQueries'
@@ -107,7 +108,7 @@ function Board({ initial, refreshed, fetchFn }: { readonly initial: GameStateVie
     [state, refreshed],
   )
   const action = useActionSubmission({ apiBaseUrl: 'https://api.example.test', fetchFn, gameState, ownPlayerId: ME })
-  return <AppShell view={toBoardView(state, ME)} status={{ kind: 'ready' }} onRetry={() => undefined} action={action} />
+  return <AppShell view={toBoardView(state, ME)} status={{ kind: 'ready' }} onRetry={() => undefined} action={action} roundSummary={selectRoundSummaryView(state)} />
 }
 
 function renderBoard({
@@ -125,6 +126,149 @@ const handCard = (name: RegExp) => within(screen.getByRole('list', { name: 'Hand
 const confirmButton = () => screen.getByRole('button', { name: 'Confirm action' })
 
 describe('playing an action on the board', () => {
+  it('commits a Weaver special and independently targeted card together', async () => {
+    const user = userEvent.setup()
+    const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [BO], myFaction: 'WEAVERS', mySpecialActions: ['THREAD', 'TAPESTRY', 'REWEAVE'], mySpecialAvailability: [{ specialAction: 'REWEAVE', isAvailableThisRound: true }, { specialAction: 'THREAD', isAvailableThisRound: false }, { specialAction: 'TAPESTRY', isAvailableThisRound: false }] })
+    const { fetchMock, body } = renderBoard({ initial, respond: () => problemResponse(422, '422-03') })
+    await user.click(within(screen.getByRole('list', { name: 'Faction specials' })).getByRole('button', { name: /Reweave/ }))
+    await user.click(within(screen.getByRole('list', { name: 'Reactor ignition outcomes' })).getByRole('button', { name: /Ignition succeeds/ }))
+    await user.click(handCard(/Push/))
+    await user.click(within(screen.getByRole('list', { name: 'Harbour vote outcomes' })).getByRole('button', { name: /Vote passes/ }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(body()).toEqual({ planId: expect.any(String), card: { cardInstanceId: PUSH, targetEventId: HARBOUR, targetOutcomeId: PASSES }, special: { specialAction: 'REWEAVE', targetEventId: REACTOR, targetOutcomeId: SUCCEEDS } })
+    expect(String(fetchMock.mock.calls[0][0])).toContain('/rounds/2/plan')
+  })
+
+  it('allows a card with a fixed declaration', async () => {
+    const user = userEvent.setup()
+    const declaration = { mode: 'RALLY' as const, targetEventId: REACTOR, targetOutcomeId: SUCCEEDS }
+    const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: false, declaration }, readyPlayerIds: [BO], myFaction: 'ACTIVISTS', mySpecialActions: ['RALLY', 'MOMENTUM', 'EXPOSE'] })
+    const { body } = renderBoard({ initial, respond: () => problemResponse(422, '422-03') })
+    expect(screen.getByText('Faction slot · Rally (fixed)')).toBeInTheDocument()
+    await user.click(handCard(/Push/))
+    await user.click(within(screen.getByRole('list', { name: 'Reactor ignition outcomes' })).getByRole('button', { name: /Ignition fails/ }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    expect(body()).toEqual({ planId: expect.any(String), card: { cardInstanceId: PUSH, targetEventId: REACTOR, targetOutcomeId: FAILS } })
+  })
+
+  it('allows a Jammed player to pass and preserves the exact retry identity after a lost response', async () => {
+    const user = userEvent.setup()
+    const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: false }, readyPlayerIds: [BO] })
+    const { fetchMock, body } = renderBoard({ initial, respond: () => { throw new Error('connection lost') } })
+    expect(handCard(/Push/)).toBeEnabled()
+    expect(within(screen.getByRole('list', { name: 'Faction specials' })).getByRole('button', { name: /Corrupt/ })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Pass' }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    await screen.findByRole('alert')
+    expect(body()).toEqual({ planId: expect.any(String) })
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    expect(body(1)).toEqual(body())
+  })
+
+  it('locks a successfully acknowledged card-only plan while the projection catches up', async () => {
+    const user = userEvent.setup()
+    const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: false } })
+    const board: ReturnType<typeof renderBoard> = renderBoard({ initial, respond: () => new Response(JSON.stringify({ planId: (board.body() as { planId: string }).planId, status: 'LOCKED' }), { status: 202, headers: { 'Content-Type': 'application/json' } }) })
+    await user.click(handCard(/Push/))
+    await user.click(within(screen.getByRole('list', { name: 'Reactor ignition outcomes' })).getByRole('button', { name: /Ignition fails/ }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    expect(await screen.findByText('Your plan is accepted. Waiting for the participant view.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Commit round plan' })).not.toBeInTheDocument()
+    expect(board.fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows only the actor’s locked plan and public readiness on reconnect', () => {
+    renderBoard({ initial: roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: false, specialAvailable: false, planId: uuid('locked-plan'), card: { cardInstanceId: PUSH, targetEventId: REACTOR, targetOutcomeId: SUCCEEDS } }, readyPlayerIds: [BO, ME] }) })
+    expect(screen.getByText('Your round plan is locked.')).toBeInTheDocument()
+    expect(screen.getByText('Card slot · Push')).toBeInTheDocument()
+    expect(screen.getByText('Faction slot · Empty')).toBeInTheDocument()
+    expect(screen.getByText('2 / 3 players submitted')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Commit round plan' })).not.toBeInTheDocument()
+  })
+
+  it('waits for the private receipt when public readiness arrives first', () => {
+    renderBoard({ initial: roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: false, specialAvailable: false }, readyPlayerIds: [ME, BO] }) })
+    expect(screen.getByText('Your plan is committed. Waiting for the private receipt.')).toBeInTheDocument()
+    expect(screen.queryByText('Card slot · Empty')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Commit round plan' })).not.toBeInTheDocument()
+  })
+
+  it('reconciles public readiness after a lost response without inventing a receipt', async () => {
+    const user = userEvent.setup()
+    const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [BO] })
+    const refreshed = roundState({ actionMode: 'TWO_SLOT', revision: 2, myRoundPlan: { cardAvailable: false, specialAvailable: false }, readyPlayerIds: [ME, BO] })
+    renderBoard({ initial, refreshed, respond: () => { throw new Error('connection lost') } })
+    await user.click(screen.getByRole('button', { name: 'Pass' }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    expect(await screen.findByText('Your plan is committed. Waiting for the private receipt.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('Card slot · Empty')).not.toBeInTheDocument()
+  })
+
+  it('does not show a stale transport rejection when refresh opens the next round', async () => {
+    const user = userEvent.setup()
+    const plan = { cardAvailable: true, specialAvailable: true }
+    const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: plan, readyPlayerIds: [BO] })
+    const refreshed = roundState({ actionMode: 'TWO_SLOT', revision: 2, phase: 'ACTION_ROUND_3', roundNumber: 3, myRoundPlan: plan, readyPlayerIds: [] })
+    const { fetchMock } = renderBoard({ initial, refreshed, respond: () => { throw new Error('connection lost') } })
+    await user.click(screen.getByRole('button', { name: 'Pass' }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    await screen.findByText(/Era 1 · Round 3 · one card and one faction special/)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Commit round plan' })).toBeDisabled()
+    await user.click(handCard(/Push/))
+    await user.click(within(screen.getByRole('list', { name: 'Reactor ignition outcomes' })).getByRole('button', { name: /Ignition fails/ }))
+    expect(screen.getByRole('button', { name: 'Commit round plan' })).toBeEnabled()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('discards an expired draft and shows the published neutral skip', async () => {
+    const user = userEvent.setup()
+    const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [BO] })
+    const refreshed = roundState({ actionMode: 'TWO_SLOT', revision: 2, phase: 'RESOLUTION', myRoundPlan: undefined, readyPlayerIds: undefined, lastRoundSummary: { roundNumber: 2, actionSummaries: [{ playerId: ME, skipped: true }, { playerId: BO, skipped: false, actionFamily: 'SPECIAL' }] } })
+    renderBoard({ initial, refreshed, respond: () => problemResponse(409, '409-01') })
+    await user.click(handCard(/Push/))
+    await user.click(within(screen.getByRole('list', { name: 'Reactor ignition outcomes' })).getByRole('button', { name: /Ignition fails/ }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    const summary = await screen.findByRole('region', { name: 'Last round summary' })
+    expect(summary).toHaveTextContent('Ana · Skipped')
+    expect(summary).toHaveTextContent('Bo · Special')
+    expect(summary).not.toHaveTextContent('Push')
+    expect(screen.queryByRole('button', { name: 'Commit round plan' })).not.toBeInTheDocument()
+  })
+
+  it('shows the fixed declaration from the public summary when its card draft expires', async () => {
+    const user = userEvent.setup()
+    const declaration = { mode: 'MOMENTUM' as const, targetEventId: REACTOR, targetOutcomeId: SUCCEEDS }
+    const initial = roundState({ phase: 'ACTION_ROUND_1', roundNumber: 1, actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: false, declaration }, readyPlayerIds: [BO], myFaction: 'ACTIVISTS' })
+    const refreshed = roundState({ revision: 2, phase: 'ACTION_ROUND_1', roundNumber: 1, actionMode: 'TWO_SLOT', myRoundPlan: undefined, readyPlayerIds: undefined, lastRoundSummary: { roundNumber: 1, actionSummaries: [{ playerId: ME, skipped: false, actionFamily: 'SPECIAL' }] } })
+    renderBoard({ initial, refreshed, respond: () => problemResponse(409, '409-01') })
+    expect(screen.getByText('Faction slot · Momentum (fixed)')).toBeInTheDocument()
+    await user.click(handCard(/Push/))
+    await user.click(within(screen.getByRole('list', { name: 'Reactor ignition outcomes' })).getByRole('button', { name: /Ignition fails/ }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    const summary = await screen.findByRole('region', { name: 'Last round summary' })
+    expect(summary).toHaveTextContent('Ana · Special')
+    expect(summary).not.toHaveTextContent('Push')
+    expect(screen.queryByRole('button', { name: 'Commit round plan' })).not.toBeInTheDocument()
+  })
+
+  it('requires an explicitly chosen slot for a two-slot Nullify', async () => {
+    const user = userEvent.setup()
+    const nullify = uuid('nullify')
+    const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: false }, myHand: [{ cardInstanceId: nullify, cardType: 'NULLIFY', grade: 'I', isPlayableThisRound: true }] })
+    const { body } = renderBoard({ initial, respond: () => new Response(JSON.stringify({ code: '422-03', slot: 'CARD', detail: 'rejected' }), { status: 422, headers: { 'Content-Type': 'application/problem+json' } }) })
+    await user.click(handCard(/Nullify/))
+    await user.click(within(screen.getByRole('list', { name: 'Players' })).getByRole('button', { name: /Bo/ }))
+    expect(screen.getByRole('button', { name: 'Commit round plan' })).toBeDisabled()
+    await user.click(within(screen.getByRole('group', { name: 'Nullify Bo slot' })).getByRole('button', { name: 'Faction' }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    expect(body()).toEqual({ planId: expect.any(String), card: { cardInstanceId: nullify, nullifyTargets: [{ playerId: BO, slot: 'SPECIAL' }] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Card slot:')
+  })
+
   it('preserves a chosen action and targets while opening, searching and closing the reference', async () => {
     const user = userEvent.setup()
     const { body } = renderBoard()

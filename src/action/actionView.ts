@@ -77,6 +77,8 @@ export type ActionRoundView =
       readonly gameId: string
       readonly eraNumber: number
       readonly roundNumber: number
+      readonly plan?: NonNullable<GameStateView['myRoundPlan']>
+      readonly twoSlot?: boolean
       readonly hasSubmitted: boolean
       /** Null until an accepted decision for this round is recorded in game state. */
       readonly acceptedDecision: AcceptedDecision | null
@@ -230,31 +232,38 @@ export function selectActionRoundView(state: GameStateView | null, ownPlayerId: 
   if (state.roundNumber === null || state.roundNumber === undefined) {
     return { kind: 'unavailable', reason: 'No action round is currently open.' }
   }
+  if (state.actionMode === 'TWO_SLOT' && !state.myRoundPlan && !state.readyPlayerIds) {
+    return { kind: 'unavailable', reason: 'No round plan window is currently open.' }
+  }
 
   const faction = isFaction(state.myFaction) ? state.myFaction : null
   const mySpecialActions = (state.mySpecialActions ?? []).filter((action) => isSpecialAction(action))
   const progress = state.phaseContext?.actionRoundProgress
   const activeEvents = activeEventOptions(state.activeEvents)
   const opponents = opponentOptions(state.players, ownPlayerId)
+  const twoSlot = state.actionMode === 'TWO_SLOT'
+  const plan = state.myRoundPlan
+  const ready = state.readyPlayerIds ?? []
 
   return {
     kind: 'open',
     gameId: state.gameId,
     eraNumber: state.eraNumber,
     roundNumber: state.roundNumber,
-    hasSubmitted: hasAcceptedSubmission(state, { eraNumber: state.eraNumber, window: 'ACTION', roundNumber: state.roundNumber }),
-    acceptedDecision: acceptedDecisionFor(state, state.roundNumber, activeEvents, opponents),
-    submittedCount: progress?.submittedCount ?? null,
-    totalPlayers: progress?.totalPlayers ?? null,
+    ...(twoSlot ? { twoSlot, plan } : {}),
+    hasSubmitted: twoSlot ? Boolean(plan?.planId || (ownPlayerId && ready.includes(ownPlayerId))) : hasAcceptedSubmission(state, { eraNumber: state.eraNumber, window: 'ACTION', roundNumber: state.roundNumber }),
+    acceptedDecision: twoSlot ? null : acceptedDecisionFor(state, state.roundNumber, activeEvents, opponents),
+    submittedCount: twoSlot ? ready.length : progress?.submittedCount ?? null,
+    totalPlayers: twoSlot ? state.players.length : progress?.totalPlayers ?? null,
     deadline: state.deadlines?.actionRoundExpiresAt ?? null,
-    hand: handOptions(state.myHand, activeEvents.length),
+    hand: handOptions(state.myHand, activeEvents.length).map((card) => twoSlot && !plan?.cardAvailable ? { ...card, isPlayableThisRound: false } : card),
     specials: specialOptionsFor(
       faction,
       mySpecialActions,
       state.mySpecialAvailability ?? [],
       state.roundNumber,
       state.mySpecialBudgets ?? [],
-    ),
+    ).map((special) => twoSlot && !plan?.specialAvailable ? { ...special, available: false, unavailableReason: special.unavailableReason ?? 'Faction slot unavailable this round.' } : special),
     activeEvents,
     opponents,
   }

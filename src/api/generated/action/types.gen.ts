@@ -41,6 +41,74 @@ export type HandSelectionResponse = {
     status: HandSelectionStatus;
 };
 
+/**
+ * Omit either slot to leave it empty. Omitting both passes, while any declaration already accepted remains fixed.
+ */
+export type SubmitRoundPlanRequest = {
+    planId: string;
+    card?: RoundPlanCard;
+    special?: RoundPlanSpecial;
+};
+
+/**
+ * The server validates target shape using the card in the actor's hand. Nullify targets distinct opposing players and one slot per player.
+ */
+export type RoundPlanCard = {
+    cardInstanceId: string;
+    targetEventId?: string;
+    sourceOutcomeId?: string;
+    targetOutcomeId?: string;
+    targetPlayerId?: string;
+    targetEventIds?: Array<string>;
+    nullifyTargets?: Array<RoundSlotTarget>;
+    disguiseCategory?: EnumsCardCategory;
+};
+
+export type RoundSlotTarget = {
+    playerId: string;
+    slot: 'CARD' | 'SPECIAL';
+};
+
+/**
+ * RALLY and MOMENTUM use the separate declaration operation. Objective-mode FORESIGHT requires foresightMode. WRITE and WRITE_AND_PREVIEW target a current event and outcome. PREVIEW_ONLY has no target; RESERVE uses only reservation. Other specials and legacy plans omit foresightMode and reservation.
+ */
+export type RoundPlanSpecial = {
+    specialAction: EnumsSpecialAction;
+    targetEventId?: string;
+    targetOutcomeId?: string;
+    targetPlayerId?: string;
+    foresightMode?: ForesightModeForesightMode;
+    reservation?: ForesightReservation;
+};
+
+/**
+ * The immutable catalog coordinate of a privately previewed future outcome.
+ */
+export type ForesightReservation = {
+    catalogEventId: string;
+    outcomeIndex: number;
+};
+
+export type ForesightMode = ForesightModeForesightMode;
+
+export type SubmitRoundPlanResponse = {
+    planId: string;
+    status: 'LOCKED';
+};
+
+/**
+ * Slot is present when the actor can address a validation failure in that slot.
+ */
+export type RoundPlanProblem = {
+    type?: string;
+    title?: string;
+    status: number;
+    detail?: string;
+    instance?: string;
+    code: string;
+    slot?: 'CARD' | 'SPECIAL';
+};
+
 export type SubmitActionRequest = {
     actionType: ActionType;
 };
@@ -226,6 +294,8 @@ export type EnumsCardCategory = 'PROBABILITY_SHIFTER' | 'INFORMATION' | 'DISRUPT
 
 export type EnumsSpecialAction = 'ANNIHILATE' | 'CORRUPT' | 'CASCADE' | 'FORESIGHT' | 'SEAL' | 'FULFILLMENT' | 'REWRITE' | 'MIMIC' | 'OBSCURE' | 'THREAD' | 'TAPESTRY' | 'REWEAVE' | 'RALLY' | 'EXPOSE' | 'MOMENTUM';
 
+export type ForesightModeForesightMode = 'WRITE_AND_PREVIEW' | 'WRITE' | 'PREVIEW_ONLY' | 'RESERVE';
+
 export type DeclineDeclarationData = {
     body?: never;
     path: {
@@ -371,8 +441,11 @@ export type SubmitActionErrors = {
      * - Card type is not eligible during an action round (`code: 422-10`)
      * - Card or special action cannot be played in this era or round, including Trace in Era 1 Round 1,
      * Stall or Cascade in the final era, which has no next era, Annihilate before the configured
-     * earliest Annihilate round (Round 2 by default), Rewrite after the configured latest Rewrite round
-     * (Round 2 by default), and Obscure in Round 3 (`code: 422-12`)
+     * earliest Annihilate round (Round 2 by default), Thread, Reweave, Rewrite or Fulfillment after the
+     * configured latest faction-bet round (`game.rules.faction-bet-latest-round`, Round 2 by default),
+     * and Obscure in Round 3 (`code: 422-12`). A rejected bet spends nothing and leaves the round's
+     * submission slot open. A Foresight submitted after the faction-bet window is accepted and still
+     * previews the next era, but writes no outcome and does not use the era's writing allowance.
      *
      */
     422: ProblemDetail;
@@ -391,6 +464,43 @@ export type SubmitActionResponses = {
 };
 
 export type SubmitActionResponse2 = SubmitActionResponses[keyof SubmitActionResponses];
+
+export type SubmitRoundPlanData = {
+    body: SubmitRoundPlanRequest;
+    path: {
+        gameId: string;
+        eraNumber: number;
+        roundNumber: number;
+    };
+    query?: never;
+    url: '/api/v1/games/{gameId}/eras/{eraNumber}/rounds/{roundNumber}/plan';
+};
+
+export type SubmitRoundPlanErrors = {
+    /**
+     * Unknown game or caller is outside the game
+     */
+    404: RoundPlanProblem;
+    /**
+     * Stale or closed round, wrong action mode, an existing locked plan, or reuse of a plan ID with changed content
+     */
+    409: RoundPlanProblem;
+    /**
+     * Invalid slot or pairing. An unaccepted plan reserves neither slot.
+     */
+    422: RoundPlanProblem;
+};
+
+export type SubmitRoundPlanError = SubmitRoundPlanErrors[keyof SubmitRoundPlanErrors];
+
+export type SubmitRoundPlanResponses = {
+    /**
+     * The plan is locked
+     */
+    202: SubmitRoundPlanResponse;
+};
+
+export type SubmitRoundPlanResponse2 = SubmitRoundPlanResponses[keyof SubmitRoundPlanResponses];
 
 export type SubmitParadoxResolutionCardData = {
     body: ParadoxResolutionCardRequest;

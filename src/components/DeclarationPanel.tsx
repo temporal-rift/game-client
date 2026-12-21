@@ -105,7 +105,7 @@ export function DeclarationPanel({
   return (
     <section aria-label="Declaration window">
       <h2>Declaration window</h2>
-      <p>Declaring is optional and public. Back one outcome you want to win this era. Confirming uses your Round 1 action, so you will not play a card or another special in Round 1.</p>
+      <p>Declaring is optional and public. Back one outcome you want to win this era. {view.twoSlot ? 'Confirming fixes your Round 1 faction slot. You can still play a card in Round 1.' : 'Confirming uses your Round 1 action, so you will not play a card or another special in Round 1.'}</p>
       <p>Your exact outcome must win for the declaration to score. A stalled or cascaded event cannot make it succeed this era.</p>
       <p>{deadlineLabel(secondsRemaining)}</p>
 
@@ -136,7 +136,7 @@ export function DeclarationPanel({
 
         <section aria-live="polite" aria-atomic="true">
           <h3>3. Review and confirm</h3>
-          {complete && selectedEvent && selectedOutcome && selectedMode && <p className="declaration-review">{specialDisplayName(selectedMode)} · {selectedEvent.title} → {selectedOutcome.description}. This uses your Round 1 action.</p>}
+          {complete && selectedEvent && selectedOutcome && selectedMode && <p className="declaration-review">{specialDisplayName(selectedMode)} · {selectedEvent.title} → {selectedOutcome.description}. {view.twoSlot ? 'This fixes your Round 1 faction slot.' : 'This uses your Round 1 action.'}</p>}
           <button type="button" disabled={!complete || choiceLocked} onClick={onConfirm}>
             {isSubmitting ? 'Submitting…' : 'Confirm declaration'}
           </button>

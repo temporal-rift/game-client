@@ -36,6 +36,37 @@ export const zHandSelectionResponse = z.object({
     status: zHandSelectionStatus
 });
 
+export const zRoundSlotTarget = z.object({
+    playerId: z.uuid(),
+    slot: z.enum(['CARD', 'SPECIAL'])
+});
+
+/**
+ * The immutable catalog coordinate of a privately previewed future outcome.
+ */
+export const zForesightReservation = z.object({
+    catalogEventId: z.uuid(),
+    outcomeIndex: z.int().gte(0).lte(2)
+});
+
+export const zSubmitRoundPlanResponse = z.object({
+    planId: z.uuid(),
+    status: z.enum(['LOCKED'])
+});
+
+/**
+ * Slot is present when the actor can address a validation failure in that slot.
+ */
+export const zRoundPlanProblem = z.object({
+    type: z.string().optional(),
+    title: z.string().optional(),
+    status: z.int(),
+    detail: z.string().optional(),
+    instance: z.string().optional(),
+    code: z.string(),
+    slot: z.enum(['CARD', 'SPECIAL']).optional()
+});
+
 export const zSubmitActionRequest = z.object({
     actionType: zActionType
 });
@@ -118,6 +149,20 @@ export const zEnumsCardCategory = z.enum([
 
 export const zCardCategory = zEnumsCardCategory;
 
+/**
+ * The server validates target shape using the card in the actor's hand. Nullify targets distinct opposing players and one slot per player.
+ */
+export const zRoundPlanCard = z.object({
+    cardInstanceId: z.uuid(),
+    targetEventId: z.uuid().optional(),
+    sourceOutcomeId: z.uuid().optional(),
+    targetOutcomeId: z.uuid().optional(),
+    targetPlayerId: z.uuid().optional(),
+    targetEventIds: z.array(z.uuid()).min(1).max(5).optional(),
+    nullifyTargets: z.array(zRoundSlotTarget).min(1).max(2).optional(),
+    disguiseCategory: zEnumsCardCategory.optional()
+});
+
 export const zCardActionRequest = zSubmitActionRequest.and(z.intersection(z.unknown(), z.object({
     cardInstanceId: z.uuid(),
     targetEventId: z.uuid().optional(),
@@ -160,6 +205,36 @@ export const zSpecialActionRequest = zSubmitActionRequest.and(z.object({
     targetPlayerId: z.uuid().optional(),
     actionType: z.literal('SPECIAL')
 }));
+
+export const zForesightModeForesightMode = z.enum([
+    'WRITE_AND_PREVIEW',
+    'WRITE',
+    'PREVIEW_ONLY',
+    'RESERVE'
+]);
+
+/**
+ * RALLY and MOMENTUM use the separate declaration operation. Objective-mode FORESIGHT requires foresightMode. WRITE and WRITE_AND_PREVIEW target a current event and outcome. PREVIEW_ONLY has no target; RESERVE uses only reservation. Other specials and legacy plans omit foresightMode and reservation.
+ */
+export const zRoundPlanSpecial = z.object({
+    specialAction: zEnumsSpecialAction,
+    targetEventId: z.uuid().optional(),
+    targetOutcomeId: z.uuid().optional(),
+    targetPlayerId: z.uuid().optional(),
+    foresightMode: zForesightModeForesightMode.optional(),
+    reservation: zForesightReservation.optional()
+});
+
+/**
+ * Omit either slot to leave it empty. Omitting both passes, while any declaration already accepted remains fixed.
+ */
+export const zSubmitRoundPlanRequest = z.object({
+    planId: z.uuid(),
+    card: zRoundPlanCard.optional(),
+    special: zRoundPlanSpecial.optional()
+});
+
+export const zForesightMode = zForesightModeForesightMode;
 
 export const zDeclineDeclarationPath = z.object({
     gameId: z.uuid(),
@@ -210,6 +285,19 @@ export const zSubmitActionPath = z.object({
  *
  */
 export const zSubmitActionResponse2 = zSubmitActionResponse;
+
+export const zSubmitRoundPlanBody = zSubmitRoundPlanRequest;
+
+export const zSubmitRoundPlanPath = z.object({
+    gameId: z.uuid(),
+    eraNumber: z.int().gte(1),
+    roundNumber: z.int().gte(1)
+});
+
+/**
+ * The plan is locked
+ */
+export const zSubmitRoundPlanResponse2 = zSubmitRoundPlanResponse;
 
 export const zSubmitParadoxResolutionCardBody = zParadoxResolutionCardRequest;
 

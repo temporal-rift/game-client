@@ -60,7 +60,10 @@ export function pickOutcome(mode: TargetMode, coordinates: ActionCoordinates, ev
 }
 
 export function pickPlayer(mode: TargetMode, coordinates: ActionCoordinates, playerId: string, listSize: number): ActionCoordinates {
-  if (mode === 'PLAYER_LIST') return { targetPlayerIds: toggled(coordinates.targetPlayerIds ?? [], playerId, listSize) }
+  if (mode === 'PLAYER_LIST') {
+    const targetPlayerIds = toggled(coordinates.targetPlayerIds ?? [], playerId, listSize)
+    return coordinates.nullifyTargets ? { targetPlayerIds, nullifyTargets: coordinates.nullifyTargets.filter((target) => targetPlayerIds.includes(target.playerId)) } : { targetPlayerIds }
+  }
   return { targetPlayerId: playerId }
 }
 
@@ -124,6 +127,17 @@ interface TargetNames {
   readonly opponents: readonly OpponentOption[]
 }
 
+function describePlayerTargets(coordinates: ActionCoordinates, playerName: (playerId: string) => string): string[] {
+  const playerIds = coordinates.targetPlayerIds ?? coordinates.nullifyTargets?.map((target) => target.playerId) ?? []
+  return playerIds.map((playerId) => {
+    const name = `Player: ${playerName(playerId)}`
+    const slot = coordinates.nullifyTargets?.find((target) => target.playerId === playerId)?.slot
+    if (!slot) return name
+    const slotName = slot === 'CARD' ? 'Card' : 'Faction'
+    return `${name} · ${slotName} slot`
+  })
+}
+
 /** One line per chosen target, by event title, outcome description, player name or disguise. */
 export function describeTargets(coordinates: ActionCoordinates, { events, opponents }: TargetNames): readonly string[] {
   const eventById = new Map(events.map((event) => [event.eventId, event]))
@@ -149,9 +163,7 @@ export function describeTargets(coordinates: ActionCoordinates, { events, oppone
   if (coordinates.targetPlayerId) {
     lines.push(`Player: ${playerName(coordinates.targetPlayerId)}`)
   }
-  for (const playerId of coordinates.targetPlayerIds ?? []) {
-    lines.push(`Player: ${playerName(playerId)}`)
-  }
+  lines.push(...describePlayerTargets(coordinates, playerName))
   if (coordinates.disguiseCategory) {
     lines.push(`Disguise: ${cardCategoryDisplayName(coordinates.disguiseCategory)}`)
   }
@@ -189,7 +201,7 @@ export function actionSelectionFor(view: OpenActionRoundView, draft: ActionDraft
         targetMode: card.targetMode,
         listSize,
         coordinates: draft.coordinates,
-        isComplete: coordinatesComplete(card.targetMode, draft.coordinates, listSize),
+        isComplete: coordinatesComplete(card.targetMode, draft.coordinates, listSize) && (!view.twoSlot || card.cardType !== 'NULLIFY' || (draft.coordinates.nullifyTargets?.length ?? 0) === listSize),
       }
     }
     case 'special': {

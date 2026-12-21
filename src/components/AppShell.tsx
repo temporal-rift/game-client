@@ -78,15 +78,19 @@ function boardControlsFor(action: ActionSubmissionSession, round: OpenActionRoun
   const { choice, targetMode, coordinates, listSize } = selection
   const disabled = action.submitPhase.kind === 'submitting'
   const targeting = targetMode && { targetMode, coordinates, disabled }
+  const selectedCard = choice?.kind === 'card' ? choice.card.cardInstanceId : null
+  const selectedSpecial = choice?.kind === 'special' ? choice.special.specialAction : null
+  const otherCard = action.otherDraft?.kind === 'card' ? action.otherDraft.cardInstanceId : null
+  const otherSpecial = action.otherDraft?.kind === 'special' ? action.otherDraft.specialAction : null
   return {
     hand: {
-      selectedCardInstanceId: choice?.kind === 'card' ? choice.card.cardInstanceId : null,
+      selectedCardInstanceId: selectedCard ?? otherCard,
       selectableCardIds: new Set(round.hand.filter((card) => card.isPlayableThisRound).map((card) => card.cardInstanceId)),
       disabled,
       onSelect: (cardInstanceId) => action.selectCard(cardInstanceId),
     },
     specials: {
-      selectedSpecial: choice?.kind === 'special' ? choice.special.specialAction : null,
+      selectedSpecial: selectedSpecial ?? otherSpecial,
       options: round.specials,
       disabled,
       onSelect: (specialAction) => action.selectSpecial(specialAction),
@@ -106,6 +110,7 @@ function boardControlsFor(action: ActionSubmissionSession, round: OpenActionRoun
 
 function actionDecisionFor(action: ActionSubmissionSession | null, round: OpenActionRoundView | null) {
   if (!action || !round || round.hasSubmitted || action.submitPhase.kind === 'awaiting-projection') return null
+  if (round.twoSlot && !round.plan) return null
   return { round, selection: actionSelectionFor(round, action.draft) }
 }
 
@@ -136,7 +141,7 @@ function paradoxControlsFor(paradox: ParadoxResolutionSession, phase: ParadoxPha
 
 function surfaceFor(round: OpenActionRoundView | null, paradoxPhase: ParadoxPhaseView | null): { readonly label: string; readonly prompt: string } | null {
   if (round) {
-    return { label: 'Your action', prompt: `Era ${round.eraNumber} · Round ${round.roundNumber} · one card or one special this round, or pass` }
+    return { label: 'Your action', prompt: `Era ${round.eraNumber} · Round ${round.roundNumber} · ${round.twoSlot ? 'one card and one faction special, either optional' : 'one card or one special this round, or pass'}` }
   }
   if (paradoxPhase) {
     return { label: 'Paradox resolution', prompt: `Era ${paradoxPhase.eraNumber} · Paradox resolution · one eligible card on an affected event, or pass` }

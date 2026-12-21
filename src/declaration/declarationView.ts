@@ -28,11 +28,13 @@ export type DeclarationView =
   | { readonly kind: 'unavailable'; readonly reason: string }
   | {
       readonly kind: 'submitted'
+      readonly twoSlot?: boolean
       readonly eraNumber: number
       readonly deadline: string | null
     }
   | {
       readonly kind: 'open'
+      readonly twoSlot?: boolean
       readonly gameId: string
       readonly eraNumber: number
       readonly deadline: string | null
@@ -60,7 +62,7 @@ export function selectDeclarationView(state: GameStateView | null): DeclarationV
   }
   const deadline = state.deadlines?.declarationExpiresAt ?? null
   if (hasAcceptedSubmission(state, { eraNumber: state.eraNumber, window: 'DECLARATION' })) {
-    return { kind: 'submitted', eraNumber: state.eraNumber, deadline }
+    return { kind: 'submitted', eraNumber: state.eraNumber, deadline, ...(state.actionMode === 'TWO_SLOT' ? { twoSlot: true } : {}) }
   }
   const eligibleModes = eligibleDeclarationModes(state)
   if (eligibleModes.length === 0) {
@@ -68,6 +70,7 @@ export function selectDeclarationView(state: GameStateView | null): DeclarationV
   }
   return {
     kind: 'open',
+    ...(state.actionMode === 'TWO_SLOT' ? { twoSlot: true } : {}),
     gameId: state.gameId,
     eraNumber: state.eraNumber,
     deadline,
