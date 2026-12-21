@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeclineDeclarationData, DeclineDeclarationErrors, DeclineDeclarationResponses, RecordActivistDeclarationData, RecordActivistDeclarationErrors, RecordActivistDeclarationResponses, SelectHandData, SelectHandErrors, SelectHandResponses, SubmitActionData, SubmitActionErrors, SubmitActionResponses, SubmitParadoxResolutionCardData, SubmitParadoxResolutionCardErrors, SubmitParadoxResolutionCardResponses } from './types.gen';
-import { zDeclineDeclarationPath, zDeclineDeclarationResponse, zRecordActivistDeclarationBody, zRecordActivistDeclarationPath, zRecordActivistDeclarationResponse, zSelectHandBody, zSelectHandPath, zSelectHandResponse, zSubmitActionBody, zSubmitActionPath, zSubmitActionResponse2, zSubmitParadoxResolutionCardBody, zSubmitParadoxResolutionCardPath, zSubmitParadoxResolutionCardResponse } from './zod.gen';
+import type { DeclineDeclarationData, DeclineDeclarationErrors, DeclineDeclarationResponses, RecordActivistDeclarationData, RecordActivistDeclarationErrors, RecordActivistDeclarationResponses, SelectHandData, SelectHandErrors, SelectHandResponses, SubmitActionData, SubmitActionErrors, SubmitActionResponses, SubmitParadoxResolutionCardData, SubmitParadoxResolutionCardErrors, SubmitParadoxResolutionCardResponses, SubmitRoundPlanData, SubmitRoundPlanErrors, SubmitRoundPlanResponses } from './types.gen';
+import { zDeclineDeclarationPath, zDeclineDeclarationResponse, zRecordActivistDeclarationBody, zRecordActivistDeclarationPath, zRecordActivistDeclarationResponse, zSelectHandBody, zSelectHandPath, zSelectHandResponse, zSubmitActionBody, zSubmitActionPath, zSubmitActionResponse2, zSubmitParadoxResolutionCardBody, zSubmitParadoxResolutionCardPath, zSubmitParadoxResolutionCardResponse, zSubmitRoundPlanBody, zSubmitRoundPlanPath, zSubmitRoundPlanResponse2 } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -94,6 +94,25 @@ export const submitAction = <ThrowOnError extends boolean = false>(options: Opti
     responseValidator: async (data) => await zSubmitActionResponse2.parseAsync(data),
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/games/{gameId}/eras/{eraNumber}/rounds/{roundNumber}/actions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Locks both slots atomically in a two-slot game. An exact accepted retry returns its original receipt even after close.
+ */
+export const submitRoundPlan = <ThrowOnError extends boolean = false>(options: Options<SubmitRoundPlanData, ThrowOnError>): RequestResult<SubmitRoundPlanResponses, SubmitRoundPlanErrors, ThrowOnError> => (options.client ?? client).post<SubmitRoundPlanResponses, SubmitRoundPlanErrors, ThrowOnError>({
+    requestValidator: async (data) => await z.object({
+        body: zSubmitRoundPlanBody,
+        path: zSubmitRoundPlanPath,
+        query: z.never().optional()
+    }).parseAsync(data),
+    responseValidator: async (data) => await zSubmitRoundPlanResponse2.parseAsync(data),
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/games/{gameId}/eras/{eraNumber}/rounds/{roundNumber}/plan',
     ...options,
     headers: {
         'Content-Type': 'application/json',

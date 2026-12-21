@@ -1,5 +1,5 @@
-import { CARD_CATEGORIES, cardCategoryDisplayName } from '../action/actionRules'
-import { describeTargets, pickDisguise, targetPrompt, type ActionSelection, type OpenActionRoundView } from '../action/actionTargeting'
+import { CARD_CATEGORIES, cardCategoryDisplayName, specialDisplayName } from '../action/actionRules'
+import { actionSelectionFor, describeTargets, pickDisguise, targetPrompt, type ActionSelection, type OpenActionRoundView } from '../action/actionTargeting'
 import type { AcceptedDecision } from '../action/actionView'
 import type { ActionSubmissionSession } from '../action/useActionSubmission'
 import type { BoardRoundStatus } from '../board/boardView'
@@ -52,13 +52,13 @@ function DraftSummary({
 }) {
   const { choice } = selection
   if (!choice) {
-    return <p className="decision-hint">Choose a card in your hand or a faction special, or pass.</p>
+    return <p className="decision-hint">{round.twoSlot ? 'Choose any available card and faction special, or pass.' : 'Choose a card in your hand or a faction special, or pass.'}</p>
   }
   if (choice.kind === 'pass') {
     return (
       <>
         <p className="decision-name">Pass</p>
-        <p className="decision-effect">You play no card or special this round.</p>
+        <p className="decision-effect">{round.twoSlot && round.plan?.declaration ? 'Your fixed declaration remains committed. Your card slot is empty.' : 'You play no card or special this round.'}</p>
       </>
     )
   }
@@ -77,6 +77,11 @@ function DraftSummary({
       <p className="decision-grade">{choice.kind === 'card' ? `Grade ${choice.card.grade}` : 'Faction special'}</p>
       <TargetLines label="Chosen targets" lines={targets} />
       {selection.targetMode === 'DISGUISE' && <DisguiseChoice selection={selection} onPick={onRetarget} />}
+      {round.twoSlot && choice.kind === 'card' && choice.card.cardType === 'NULLIFY' && (selection.coordinates.targetPlayerIds ?? []).map((playerId) => (
+        <fieldset key={playerId} aria-label={`Nullify ${round.opponents.find((opponent) => opponent.playerId === playerId)?.playerName ?? 'opponent'} slot`}>
+          {(['CARD', 'SPECIAL'] as const).map((slot) => <button key={slot} type="button" aria-pressed={selection.coordinates.nullifyTargets?.some((target) => target.playerId === playerId && target.slot === slot) ?? false} onClick={() => onRetarget({ ...selection.coordinates, nullifyTargets: [...(selection.coordinates.nullifyTargets ?? []).filter((target) => target.playerId !== playerId), { playerId, slot }] })}>{slot === 'CARD' ? 'Card' : 'Faction'}</button>)}
+        </fieldset>
+      ))}
       {prompt && <p className="decision-hint">{prompt}</p>}
       <p className="decision-effect">{choice.kind === 'card' ? choice.card.effectSummary : choice.special.effectSummary}</p>
     </>
@@ -97,11 +102,73 @@ function AcceptedSummary({ decision }: { readonly decision: AcceptedDecision | n
   )
 }
 
+function RoundPlanSummary({ action, round, decision, illustrationSkin }: {
+  readonly action: ActionSubmissionSession
+  readonly round: OpenActionRoundView
+  readonly decision: ActionRailProps['decision']
+  readonly illustrationSkin: IllustrationSkin
+}) {
+  const plan = round.plan
+  const otherSelection = action.otherDraft ? actionSelectionFor(round, action.otherDraft) : null
+  const targets = { events: round.activeEvents, opponents: round.opponents }
+  const declaration = plan?.declaration
+  const locked = Boolean(plan?.planId)
+  const committedCard = plan?.card ? round.hand.find((card) => card.cardInstanceId === plan.card?.cardInstanceId) : null
+  const otherChoice = otherSelection?.choice
+  return (
+    <>
+      {round.hasSubmitted && (
+        <output className="decision-status">{locked ? 'Your round plan is locked.' : 'Your plan is committed. Waiting for the private receipt.'}</output>
+      )}
+      {locked && (
+        <>
+          <p className="decision-name">Card slot · {plan?.card ? committedCard?.name ?? 'Card committed' : 'Empty'}</p>
+          {plan?.card && <TargetLines label="Card targets" lines={describeTargets(plan.card, targets)} />}
+        </>
+      )}
+      {locked && !declaration && (
+        <>
+          <p className="decision-name">Faction slot · {plan?.special ? specialDisplayName(plan.special.specialAction) : 'Empty'}</p>
+          {plan?.special && <TargetLines label="Faction targets" lines={describeTargets(plan.special, targets)} />}
+        </>
+      )}
+      {declaration && (
+        <>
+          <p className="decision-name">Faction slot · {specialDisplayName(declaration.mode)} (fixed)</p>
+          <TargetLines label="Declaration targets" lines={describeTargets(declaration, targets)} />
+        </>
+      )}
+      {decision && (
+        <>
+          <p className="decision-grade">{action.draft.kind === 'special' ? 'Faction slot' : 'Card slot'}</p>
+          <DraftSummary round={round} selection={decision.selection} onRetarget={action.retarget} illustrationSkin={illustrationSkin} />
+          {otherSelection && otherChoice && (
+            <>
+              <p className="decision-grade">{otherChoice.kind === 'card' ? 'Card slot' : 'Faction slot'}</p>
+              <button type="button" disabled={action.submitPhase.kind === 'submitting'} onClick={action.focusOther}>
+                {otherChoice.kind === 'card' ? otherChoice.card.name : otherChoice.kind === 'special' ? otherChoice.special.name : 'Pass'} · Edit targets
+              </button>
+              <TargetLines label="Other slot targets" lines={describeTargets(otherSelection.coordinates, targets)} />
+            </>
+          )}
+          {!otherChoice && action.draft.kind === 'special' && <p className="decision-grade">Card slot · Empty</p>}
+          {!otherChoice && action.draft.kind !== 'special' && !declaration && <p className="decision-grade">Faction slot · Empty</p>}
+        </>
+      )}
+      {!round.hasSubmitted && !decision && (
+        <output className="decision-status">{action.submitPhase.kind === 'awaiting-projection' ? 'Your plan is accepted. Waiting for the participant view.' : 'Waiting for current round availability.'}</output>
+      )}
+    </>
+  )
+}
+
 function DecisionPanel({ action, decision, illustrationSkin }: Omit<ActionRailProps, 'roundStatus'>) {
   const round = action?.view.kind === 'open' ? action.view : null
   if (!action || !round) return null
   let body
-  if (round.hasSubmitted) {
+  if (round.twoSlot) {
+    body = <RoundPlanSummary action={action} round={round} decision={decision} illustrationSkin={illustrationSkin} />
+  } else if (round.hasSubmitted) {
     body = <AcceptedSummary decision={round.acceptedDecision} />
   } else if (decision) {
     body = <DraftSummary round={decision.round} selection={decision.selection} onRetarget={action.retarget} illustrationSkin={illustrationSkin} />
@@ -110,7 +177,7 @@ function DecisionPanel({ action, decision, illustrationSkin }: Omit<ActionRailPr
   }
   return (
     <section className="decision-panel" aria-live="polite">
-      <h2 className="panel-eyebrow">Your action</h2>
+      <h2 className="panel-eyebrow">{round.twoSlot ? 'Your round plan' : 'Your action'}</h2>
       {body}
       <p className="hidden-weights">Exact live weights remain hidden. The server validates your action.</p>
     </section>
@@ -119,10 +186,12 @@ function DecisionPanel({ action, decision, illustrationSkin }: Omit<ActionRailPr
 
 function DecisionControls({ action, selection }: { readonly action: ActionSubmissionSession; readonly selection: ActionSelection }) {
   const isSubmitting = action.submitPhase.kind === 'submitting'
+  const round = action.view.kind === 'open' ? action.view : null
+  const otherComplete = !round || !action.otherDraft || action.otherDraft.kind === 'none' || actionSelectionFor(round, action.otherDraft).isComplete
   return (
     <div className="decision-controls">
-      <button type="button" className="confirm-action" onClick={() => void action.confirm()} disabled={!selection.isComplete || isSubmitting}>
-        {isSubmitting ? 'Submitting…' : 'Confirm action'}
+      <button type="button" className="confirm-action" onClick={() => void action.confirm()} disabled={!selection.isComplete || !otherComplete || isSubmitting}>
+        {isSubmitting ? 'Submitting…' : round?.twoSlot ? 'Commit round plan' : 'Confirm action'}
       </button>
       <div className="decision-secondary">
         <button type="button" aria-pressed={action.draft.kind === 'pass'} onClick={action.choosePass} disabled={isSubmitting}>
@@ -134,7 +203,7 @@ function DecisionControls({ action, selection }: { readonly action: ActionSubmis
           </button>
         )}
       </div>
-      <p className="decision-rule">One action or a pass this round</p>
+      <p className="decision-rule">{round?.twoSlot ? 'Both slots lock together. Either may be empty.' : 'One action or a pass this round'}</p>
     </div>
   )
 }

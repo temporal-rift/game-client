@@ -140,6 +140,17 @@ export const zSubmissionTargets = z.object({
 
 export const zActivistDeclarationMode = z.enum(['RALLY', 'MOMENTUM']);
 
+export const zActorRoundPlanDeclaration = z.object({
+    mode: z.enum(['RALLY', 'MOMENTUM']),
+    targetEventId: z.uuid(),
+    targetOutcomeId: z.uuid()
+});
+
+export const zRoundSlotTarget = z.object({
+    playerId: z.uuid(),
+    slot: z.enum(['CARD', 'SPECIAL'])
+});
+
 export const zRevealedProbabilityOutcome = z.object({
     outcomeId: z.uuid(),
     probability: z.int(),
@@ -200,6 +211,17 @@ export const zActionSummary = z.object({
 export const zRoundSummary = z.object({
     roundNumber: z.int(),
     actionSummaries: z.array(zActionSummary)
+});
+
+export const zActorRoundPlanCard = z.object({
+    cardInstanceId: z.uuid(),
+    targetEventId: z.uuid().optional(),
+    sourceOutcomeId: z.uuid().optional(),
+    targetOutcomeId: z.uuid().optional(),
+    targetPlayerId: z.uuid().optional(),
+    targetEventIds: z.array(z.uuid()).min(1).max(5).optional(),
+    nullifyTargets: z.array(zRoundSlotTarget).min(1).max(2).optional(),
+    disguiseCategory: zEnumsCardCategory.optional()
 });
 
 export const zCardCategory = zEnumsCardCategory;
@@ -381,6 +403,25 @@ export const zSpecialBudget = z.object({
     remainingUsesThisGame: z.int().gte(0)
 });
 
+export const zActorRoundPlanSpecial = z.object({
+    specialAction: zEnumsSpecialAction,
+    targetEventId: z.uuid().optional(),
+    targetOutcomeId: z.uuid().optional(),
+    targetPlayerId: z.uuid().optional()
+});
+
+/**
+ * Caller-only current round state. The accepted plan ID identifies a locked plan.
+ */
+export const zActorRoundPlan = z.object({
+    cardAvailable: z.boolean(),
+    specialAvailable: z.boolean(),
+    planId: z.uuid().optional(),
+    card: zActorRoundPlanCard.optional(),
+    special: zActorRoundPlanSpecial.optional(),
+    declaration: zActorRoundPlanDeclaration.optional()
+});
+
 export const zSpecialAction = zEnumsSpecialAction;
 
 export const zEnumsSpecialActionUnavailableReason = z.enum([
@@ -525,6 +566,9 @@ export const zPlayerGameStateResponse = z.object({
     publicBands: z.array(zPublicBandEvent).optional(),
     declarations: z.array(zPublicDeclaration).optional(),
     exposeFacts: z.array(zExposeFact).optional(),
+    actionMode: z.enum(['SINGLE_SLOT', 'TWO_SLOT']).optional(),
+    myRoundPlan: zActorRoundPlan.optional(),
+    readyPlayerIds: z.array(z.uuid()).optional(),
     mySubmissions: z.array(zMySubmission).optional(),
     mySpecialBudgets: z.array(zSpecialBudget).optional(),
     myObjectiveProgress: zObjectiveProgress.optional(),

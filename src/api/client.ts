@@ -30,13 +30,15 @@ export class ApiProblemError extends Error {
   readonly code: string | null
   /** Players blocking a start (`409-03`); null for every other problem. */
   readonly disconnectedPlayerIds: readonly string[] | null
+  readonly slot: 'CARD' | 'SPECIAL' | null
 
-  constructor(status: number, code: string | null, detail: string, disconnectedPlayerIds: readonly string[] | null = null) {
+  constructor(status: number, code: string | null, detail: string, disconnectedPlayerIds: readonly string[] | null = null, slot: 'CARD' | 'SPECIAL' | null = null) {
     super(detail)
     this.name = 'ApiProblemError'
     this.status = status
     this.code = code
     this.disconnectedPlayerIds = disconnectedPlayerIds
+    this.slot = slot
   }
 
   isCode(code: string): boolean {
@@ -46,7 +48,7 @@ export class ApiProblemError extends Error {
 
 /** How a call failed before the operation's own wording is applied (see `callApi`). */
 type Failure =
-  | { readonly kind: 'problem'; readonly status: number; readonly code: string | null; readonly detail: string | null; readonly disconnectedPlayerIds: readonly string[] | null }
+  | { readonly kind: 'problem'; readonly status: number; readonly code: string | null; readonly detail: string | null; readonly disconnectedPlayerIds: readonly string[] | null; readonly slot: 'CARD' | 'SPECIAL' | null }
   | { readonly kind: 'unreachable' }
   | { readonly kind: 'invalid-request' }
   | { readonly kind: 'invalid-response' }
@@ -83,6 +85,7 @@ function problemFailure(body: unknown, status: number): Failure {
     code: textField(problem['code']),
     detail: textField(problem['detail']),
     disconnectedPlayerIds: textList(problem['disconnectedPlayerIds']),
+    slot: problem['slot'] === 'CARD' || problem['slot'] === 'SPECIAL' ? problem['slot'] : null,
   }
 }
 
@@ -156,7 +159,7 @@ export async function callApi<T>(action: string, run: () => Promise<{ readonly d
     const { failure } = error
     switch (failure.kind) {
       case 'problem':
-        throw new ApiProblemError(failure.status, failure.code, failure.detail ?? `Could not ${action}. Try again.`, failure.disconnectedPlayerIds)
+        throw new ApiProblemError(failure.status, failure.code, failure.detail ?? `Could not ${action}. Try again.`, failure.disconnectedPlayerIds, failure.slot)
       case 'unreachable':
         throw new Error(`Could not reach the game server to ${action}. Check your connection and try again.`)
       case 'invalid-request':

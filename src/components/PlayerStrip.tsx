@@ -35,6 +35,7 @@ function PlayerContent({ player, note }: { readonly player: BoardPlayer; readonl
       <span className="player-identity">
         <strong>{player.name}</strong>
         <small>{note ? `${seatLabel(player)} · ${note}` : seatLabel(player)}</small>
+        {player.roundReady !== undefined && <small>{player.roundReady ? 'Committed' : 'Choosing'}</small>}
       </span>
       <span className={player.matchPoints ? 'player-score has-match-points' : 'player-score'}>
         <strong>{player.score}</strong>

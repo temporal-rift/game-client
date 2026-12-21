@@ -60,7 +60,10 @@ export function pickOutcome(mode: TargetMode, coordinates: ActionCoordinates, ev
 }
 
 export function pickPlayer(mode: TargetMode, coordinates: ActionCoordinates, playerId: string, listSize: number): ActionCoordinates {
-  if (mode === 'PLAYER_LIST') return { targetPlayerIds: toggled(coordinates.targetPlayerIds ?? [], playerId, listSize) }
+  if (mode === 'PLAYER_LIST') {
+    const targetPlayerIds = toggled(coordinates.targetPlayerIds ?? [], playerId, listSize)
+    return coordinates.nullifyTargets ? { targetPlayerIds, nullifyTargets: coordinates.nullifyTargets.filter((target) => targetPlayerIds.includes(target.playerId)) } : { targetPlayerIds }
+  }
   return { targetPlayerId: playerId }
 }
 
@@ -150,7 +153,11 @@ export function describeTargets(coordinates: ActionCoordinates, { events, oppone
     lines.push(`Player: ${playerName(coordinates.targetPlayerId)}`)
   }
   for (const playerId of coordinates.targetPlayerIds ?? []) {
-    lines.push(`Player: ${playerName(playerId)}`)
+    const slot = coordinates.nullifyTargets?.find((target) => target.playerId === playerId)?.slot
+    lines.push(`Player: ${playerName(playerId)}${slot ? ` · ${slot === 'CARD' ? 'Card' : 'Faction'} slot` : ''}`)
+  }
+  if (!coordinates.targetPlayerIds) for (const target of coordinates.nullifyTargets ?? []) {
+    lines.push(`Player: ${playerName(target.playerId)} · ${target.slot === 'CARD' ? 'Card' : 'Faction'} slot`)
   }
   if (coordinates.disguiseCategory) {
     lines.push(`Disguise: ${cardCategoryDisplayName(coordinates.disguiseCategory)}`)
@@ -189,7 +196,7 @@ export function actionSelectionFor(view: OpenActionRoundView, draft: ActionDraft
         targetMode: card.targetMode,
         listSize,
         coordinates: draft.coordinates,
-        isComplete: coordinatesComplete(card.targetMode, draft.coordinates, listSize),
+        isComplete: coordinatesComplete(card.targetMode, draft.coordinates, listSize) && (!view.twoSlot || card.cardType !== 'NULLIFY' || (draft.coordinates.nullifyTargets?.length ?? 0) === listSize),
       }
     }
     case 'special': {

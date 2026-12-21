@@ -4,6 +4,8 @@ import { ApiProblemError } from '../api/client'
 import {
   actionErrorMessage,
   submitAction,
+  submitRoundPlan,
+  type SubmitRoundPlanRequest,
   type ActionCoordinates,
   type AuthenticatedFetchFn,
   type SpecialAction,
@@ -32,7 +34,17 @@ interface RoundSubmission {
   readonly gameId: string
   readonly eraNumber: number
   readonly roundNumber: number
-  readonly request: SubmitActionRequest
+  readonly request: SubmitActionRequest | SubmitRoundPlanRequest
+}
+
+function isPlan(request: RoundSubmission['request']): request is SubmitRoundPlanRequest {
+  return 'planId' in request && typeof request.planId === 'string'
+}
+
+function submissionAccepted(state: GameStateSession['state'], submission: RoundSubmission): boolean {
+  if (!state) return false
+  if (isPlan(submission.request)) return state.myRoundPlan?.planId === submission.request.planId
+  return hasAcceptedSubmission(state, { eraNumber: submission.eraNumber, window: 'ACTION', roundNumber: submission.roundNumber })
 }
 
 function roundKeyFor({ gameId, eraNumber, roundNumber }: Pick<RoundSubmission, 'gameId' | 'eraNumber' | 'roundNumber'>): string {
@@ -60,6 +72,8 @@ export interface UseActionSubmissionOptions {
 export interface ActionSubmissionSession {
   readonly view: ActionRoundView
   readonly draft: ActionDraft
+  readonly otherDraft?: ActionDraft
+  readonly focusOther?: () => void
   readonly submitPhase: SubmitPhase
   readonly rejection: SubmissionRejection | null
   readonly selectCard: (cardInstanceId: string, coordinates?: ActionCoordinates) => void
@@ -85,6 +99,8 @@ export interface ActionSubmissionSession {
 export function useActionSubmission(options: UseActionSubmissionOptions): ActionSubmissionSession {
   const { apiBaseUrl, fetchFn, gameState, ownPlayerId } = options
   const [draft, setDraft] = useState<ActionDraft>({ kind: 'none' })
+  const [otherDraft, setOtherDraft] = useState<ActionDraft>({ kind: 'none' })
+  const retryPlan = useRef<{ key: string; request: SubmitRoundPlanRequest } | null>(null)
   const [submitPhase, setSubmitPhase] = useState<SubmitPhase>({ kind: 'idle' })
   const [rejection, setRejection] = useState<SubmissionRejection | null>(null)
 
@@ -106,12 +122,18 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
   // Availability is server-reported and can change under a same-round refresh:
   // a card or special that is no longer selectable must not stay confirmable.
   const shouldResetForUnavailableSelection = view.kind === 'open' && draft.kind !== 'none' && actionSelectionFor(view, draft).choice === null
+  const otherUnavailable = view.kind === 'open' && otherDraft.kind !== 'none' && actionSelectionFor(view, otherDraft).choice === null
+  if (otherUnavailable) setOtherDraft({ kind: 'none' })
   if (shouldResetForNewRound || shouldResetForAcceptedRound || shouldResetForUnavailableSelection) {
     if (shouldResetForNewRound) {
       setSeenRoundKey(roundKey)
     }
     if (draft.kind !== 'none') {
-      setDraft({ kind: 'none' })
+      setDraft(shouldResetForUnavailableSelection && !shouldResetForNewRound && !shouldResetForAcceptedRound && !otherUnavailable ? otherDraft : { kind: 'none' })
+      if (shouldResetForUnavailableSelection) setOtherDraft({ kind: 'none' })
+    }
+    if (shouldResetForNewRound || shouldResetForAcceptedRound) {
+      setOtherDraft({ kind: 'none' })
     }
     if (submitPhase.kind !== 'idle') {
       setSubmitPhase({ kind: 'idle' })
@@ -119,10 +141,20 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
   }
 
   const choose = useCallback((next: ActionDraft) => {
+    if (submitPhase.kind !== 'idle') return
+    if (view.kind === 'open' && view.twoSlot) {
+      if (next.kind === 'pass') setOtherDraft({ kind: 'none' })
+      else if ((next.kind === 'card' || next.kind === 'special') && draft.kind !== next.kind) {
+        if (draft.kind === 'card' || draft.kind === 'special') setOtherDraft(draft)
+        else if (otherDraft.kind === next.kind) setOtherDraft({ kind: 'none' })
+        if (next.kind === 'card' && otherDraft.kind === 'card' && next.cardInstanceId === otherDraft.cardInstanceId) next = otherDraft
+        if (next.kind === 'special' && otherDraft.kind === 'special' && next.specialAction === otherDraft.specialAction) next = otherDraft
+      }
+    }
     setDraft(next)
     setSubmitPhase({ kind: 'idle' })
     setRejection(null)
-  }, [])
+  }, [view, draft, otherDraft, submitPhase.kind])
 
   const selectCard = useCallback(
     (cardInstanceId: string, coordinates: ActionCoordinates = {}) => choose({ kind: 'card', cardInstanceId, coordinates }),
@@ -136,30 +168,45 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
 
   const choosePass = useCallback(() => choose({ kind: 'pass' }), [choose])
 
-  const clearDraft = useCallback(() => choose({ kind: 'none' }), [choose])
+  const clearDraft = useCallback(() => {
+    if (submitPhase.kind !== 'idle') return
+    setDraft(otherDraft)
+    setOtherDraft({ kind: 'none' })
+    setRejection(null)
+  }, [otherDraft, submitPhase.kind])
+  const focusOther = useCallback(() => {
+    if (submitPhase.kind !== 'idle') return
+    setDraft(otherDraft)
+    setOtherDraft(draft)
+  }, [draft, otherDraft, submitPhase.kind])
 
   const retarget = useCallback((coordinates: ActionCoordinates) => {
+    if (submitPhase.kind !== 'idle') return
     setDraft((previous) => (previous.kind === 'card' || previous.kind === 'special' ? { ...previous, coordinates } : previous))
     setRejection(null)
-  }, [])
+  }, [submitPhase.kind])
 
   const dismissRejection = useCallback(() => setRejection(null), [])
 
   const awaitingProjection = useCallback(() => {
     setSubmitPhase({ kind: 'awaiting-projection' })
     setDraft({ kind: 'none' })
+    setOtherDraft({ kind: 'none' })
   }, [])
 
   const { mutateAsync: submit } = useMutation({
-    mutationFn: ({ gameId, eraNumber, roundNumber, request }: RoundSubmission) =>
-      submitAction(fetchFn, apiBaseUrl, gameId, eraNumber, roundNumber, request),
+    mutationFn: async ({ gameId, eraNumber, roundNumber, request }: RoundSubmission) =>
+      isPlan(request)
+        ? submitRoundPlan(fetchFn, apiBaseUrl, gameId, eraNumber, roundNumber, request)
+        : submitAction(fetchFn, apiBaseUrl, gameId, eraNumber, roundNumber, request),
     onSuccess: async (_result, submission) => {
       const submittedRoundKey = roundKeyFor(submission)
       if (activeRoundKeyRef.current !== submittedRoundKey) return
       const refreshed = await gameState.refresh()
       if (activeRoundKeyRef.current !== submittedRoundKey) return
-      if (refreshed && hasAcceptedSubmission(refreshed, { eraNumber: submission.eraNumber, window: 'ACTION', roundNumber: submission.roundNumber })) {
+      if (submissionAccepted(refreshed, submission)) {
         setDraft({ kind: 'none' })
+        setOtherDraft({ kind: 'none' })
         setSubmitPhase({ kind: 'idle' })
       } else {
         awaitingProjection()
@@ -167,12 +214,11 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
     },
     onError: async (error, submission) => {
       const reconciled = await gameState.refresh()
-      const accepted =
-        reconciled !== null &&
-        hasAcceptedSubmission(reconciled, { eraNumber: submission.eraNumber, window: 'ACTION', roundNumber: submission.roundNumber })
+      const accepted = submissionAccepted(reconciled, submission)
       const isServerAnswer = error instanceof ApiProblemError
       if (isServerAnswer || !accepted) {
-        setRejection({ message: actionErrorMessage(error), code: isServerAnswer ? error.code : null })
+        const label = isServerAnswer && error.slot ? `${error.slot === 'CARD' ? 'Card' : 'Faction'} slot: ` : ''
+        setRejection({ message: label + actionErrorMessage(error), code: isServerAnswer ? error.code : null })
       }
       if (activeRoundKeyRef.current !== roundKeyFor(submission)) return
       if (accepted) {
@@ -194,13 +240,27 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
       return
     }
     const { gameId, eraNumber, roundNumber } = view
+    let request: RoundSubmission['request'] = requestFor(draft)
+    if (view.twoSlot) {
+      if (otherDraft.kind !== 'none' && !actionSelectionFor(view, otherDraft).isComplete) return
+      const card = draft.kind === 'card' ? draft : otherDraft.kind === 'card' ? otherDraft : null
+      const special = draft.kind === 'special' ? draft : otherDraft.kind === 'special' ? otherDraft : null
+      const { targetPlayerIds: _legacyTargets, targetEventIds, sourceEventId: _sourceEvent, ...cardCoordinates } = card?.coordinates ?? {}
+      const slots = {
+        card: card ? { cardInstanceId: card.cardInstanceId, ...cardCoordinates, targetEventIds: targetEventIds ?? undefined } : undefined,
+        special: special ? { specialAction: special.specialAction, ...special.coordinates } : undefined,
+      }
+      const key = JSON.stringify([gameId, eraNumber, roundNumber, slots])
+      if (!retryPlan.current || retryPlan.current.key !== key) retryPlan.current = { key, request: { planId: crypto.randomUUID(), ...slots } }
+      request = retryPlan.current.request
+    }
     setSubmitPhase({ kind: 'submitting' })
     setRejection(null)
-    await submit({ gameId, eraNumber, roundNumber, request: requestFor(draft) }).catch(() => undefined)
-  }, [view, draft, submitPhase.kind, submit])
+    await submit({ gameId, eraNumber, roundNumber, request }).catch(() => undefined)
+  }, [view, draft, otherDraft, submitPhase.kind, submit])
 
   return useMemo(
-    () => ({ view, draft, submitPhase, rejection, selectCard, selectSpecial, choosePass, retarget, clearDraft, confirm, dismissRejection }),
-    [view, draft, submitPhase, rejection, selectCard, selectSpecial, choosePass, retarget, clearDraft, confirm, dismissRejection],
+    () => ({ view, draft, otherDraft, focusOther, submitPhase, rejection, selectCard, selectSpecial, choosePass, retarget, clearDraft, confirm, dismissRejection }),
+    [view, draft, otherDraft, focusOther, submitPhase, rejection, selectCard, selectSpecial, choosePass, retarget, clearDraft, confirm, dismissRejection],
   )
 }

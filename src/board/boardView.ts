@@ -23,6 +23,7 @@ export interface BoardPrivateProbability extends RevealedProbabilityOutcome {
 }
 
 export interface BoardHeader {
+  readonly twoSlot?: boolean
   readonly phase: Phase | 'DECLARATION'
   readonly eraNumber: number
   readonly phaseLabel: string
@@ -33,6 +34,7 @@ export interface BoardHeader {
 
 export interface BoardPlayer {
   readonly playerId: string
+  readonly roundReady?: boolean
   readonly name: string
   readonly score: number
   readonly matchPoints?: MatchPoints
@@ -147,6 +149,7 @@ function headerFrom(state: GameStateView): BoardHeader {
   const showsRound = isActionRound(state.phase) || state.phase === 'PARADOX_RESOLUTION'
   return {
     eraNumber: state.eraNumber,
+    ...(state.actionMode === 'TWO_SLOT' ? { twoSlot: true } : {}),
     phase: isDeclarationWindowOpen(state) ? 'DECLARATION' : state.phase,
     phaseLabel: isDeclarationWindowOpen(state) ? 'Declaration window' : PHASE_LABELS[state.phase],
     round: showsRound && roundNumber !== null ? { number: roundNumber, of: ACTION_ROUNDS_PER_ERA } : null,
@@ -162,6 +165,7 @@ function playersFrom(state: GameStateView, currentPlayerId: string | null, knowl
     const visibleFaction = isCurrentPlayer ? (state.myFaction ?? faction ?? null) : (faction ?? null)
     return {
       playerId,
+      ...(state.actionMode === 'TWO_SLOT' && isActionRound(state.phase) && state.readyPlayerIds ? { roundReady: state.readyPlayerIds.includes(playerId) || (isCurrentPlayer && Boolean(state.myRoundPlan?.planId)) } : {}),
       name: nameFor(playerId, names),
       score,
       matchPoints: usesEraPlacement ? matchPoints ?? undefined : undefined,
@@ -248,6 +252,11 @@ function openWindowProgress(state: GameStateView): SubmissionProgress | undefine
 }
 
 function roundStatusFrom(state: GameStateView, currentPlayerId: string | null): BoardRoundStatus | null {
+  if (state.actionMode === 'TWO_SLOT' && isActionRound(state.phase)) {
+    const ready = state.readyPlayerIds
+    if (!ready) return null
+    return { submittedCount: ready.length, totalPlayers: state.players.length, hasSubmitted: currentPlayerId === null ? null : Boolean(state.myRoundPlan?.planId || ready.includes(currentPlayerId)) }
+  }
   const progress = openWindowProgress(state)
   if (!progress) return null
   return {

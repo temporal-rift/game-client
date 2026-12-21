@@ -11,8 +11,8 @@ interface PhaseInstructions {
 function declarationGuideFor(declaration?: DeclarationSession | null): PhaseInstructions {
   let instruction: string
   const title = 'Before Round 1: optional public declaration'
-  if (declaration?.view.kind === 'open') instruction = 'As an Activist, you may publicly back one outcome with Rally or eligible Momentum. Declaring uses your Round 1 action. Decline if you prefer to play a card or another special in Round 1.'
-  else if (declaration?.view.kind === 'submitted') instruction = 'Your declaration is accepted and counts as your Round 1 action. You do not need to choose again in Round 1.'
+  if (declaration?.view.kind === 'open') instruction = declaration.view.twoSlot ? 'Publicly back one outcome with Rally or eligible Momentum. A declaration fixes your faction slot and leaves your card slot available.' : 'As an Activist, you may publicly back one outcome with Rally or eligible Momentum. Declaring uses your Round 1 action. Decline if you prefer to play a card or another special in Round 1.'
+  else if (declaration?.view.kind === 'submitted') instruction = declaration.view.twoSlot ? 'Your declaration is accepted. Choose your card in Round 1.' : 'Your declaration is accepted and counts as your Round 1 action. You do not need to choose again in Round 1.'
   else instruction = 'You do not need to act in this phase. Only eligible Activists can declare. You can read your cards and plan your Round 1 action.'
   if (declaration?.submitPhase.kind === 'skipped') instruction = 'You declined the declaration. Your ordinary Round 1 action is still available.'
   if (declaration?.submitPhase.kind === 'submitting') instruction = 'Your decision is being submitted. Wait for the server acknowledgement.'
@@ -35,8 +35,10 @@ function handGuideFor(handSelection?: HandSelectionSession): PhaseInstructions {
 function actionGuideFor(view: BoardView): PhaseInstructions {
   let next: string
   const round = view.header.round?.number
-  const title = `Round ${round ?? ''}: choose one action`
-  const instruction = view.roundStatus?.hasSubmitted
+  const title = `Round ${round ?? ''}: ${view.header.twoSlot ? 'commit your plan' : 'choose one action'}`
+  const instruction = view.header.twoSlot ? (view.roundStatus?.hasSubmitted
+    ? 'Your plan is committed. Wait for the round to close.'
+    : 'Choose a card and a faction special with independent targets. Either slot may be empty. Commit both together, or pass.') : view.roundStatus?.hasSubmitted
     ? 'Your action is submitted. Wait for the other players; you cannot submit a second action this round.'
     : 'Choose one playable card or available faction special, select its highlighted targets, review your choice, then confirm. You can also pass. Choices are secret and resolve together; submitting last gives no advantage.'
   if (round === 3) next = 'After everyone decides or time expires, the era resolves. Any detected paradox opens a separate reaction phase.'

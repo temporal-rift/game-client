@@ -15,6 +15,9 @@ import {
   recordActivistDeclaration as recordActivistDeclarationCall,
   selectHand as selectHandCall,
   submitAction as submitActionCall,
+  submitRoundPlan as submitRoundPlanCall,
+  type SubmitRoundPlanRequest,
+  type RoundSlotTarget,
   submitParadoxResolutionCard as submitParadoxResolutionCall,
   type ActivistDeclarationRequest,
   type ActivistDeclarationResponse,
@@ -85,7 +88,16 @@ export function isFaction(value: string | null | undefined): value is Faction {
  * card/special's target mode are populated by the caller.
  */
 export type ActionCoordinates = Omit<CardActionRequest, 'actionType' | 'cardInstanceId'> &
-  Omit<SpecialActionRequest, 'actionType' | 'specialAction'>
+  Omit<SpecialActionRequest, 'actionType' | 'specialAction'> & { nullifyTargets?: RoundSlotTarget[] }
+
+export type { SubmitRoundPlanRequest, RoundSlotTarget }
+
+export async function submitRoundPlan(fetchFn: AuthenticatedFetchFn, apiBaseUrl: string, gameId: string, eraNumber: number, roundNumber: number, request: SubmitRoundPlanRequest) {
+  const client = apiClientsFor(fetchFn, apiBaseUrl).action
+  const receipt = await callApi('commit the round plan', () => submitRoundPlanCall({ client, path: { gameId, eraNumber, roundNumber }, body: request }))
+  if (receipt.planId !== request.planId) throw new Error('The server returned a different round plan receipt. Refresh and retry.')
+  return receipt
+}
 
 export type SubmitActionRequest = CardActionRequest | SpecialActionRequest | PassActionRequest
 
