@@ -78,15 +78,19 @@ function boardControlsFor(action: ActionSubmissionSession, round: OpenActionRoun
   const { choice, targetMode, coordinates, listSize } = selection
   const disabled = action.submitPhase.kind === 'submitting'
   const targeting = targetMode && { targetMode, coordinates, disabled }
+  const selectedCard = choice?.kind === 'card' ? choice.card.cardInstanceId : null
+  const selectedSpecial = choice?.kind === 'special' ? choice.special.specialAction : null
+  const otherCard = action.otherDraft?.kind === 'card' ? action.otherDraft.cardInstanceId : null
+  const otherSpecial = action.otherDraft?.kind === 'special' ? action.otherDraft.specialAction : null
   return {
     hand: {
-      selectedCardInstanceId: choice?.kind === 'card' ? choice.card.cardInstanceId : action.otherDraft?.kind === 'card' ? action.otherDraft.cardInstanceId : null,
+      selectedCardInstanceId: selectedCard ?? otherCard,
       selectableCardIds: new Set(round.hand.filter((card) => card.isPlayableThisRound).map((card) => card.cardInstanceId)),
       disabled,
       onSelect: (cardInstanceId) => action.selectCard(cardInstanceId),
     },
     specials: {
-      selectedSpecial: choice?.kind === 'special' ? choice.special.specialAction : action.otherDraft?.kind === 'special' ? action.otherDraft.specialAction : null,
+      selectedSpecial: selectedSpecial ?? otherSpecial,
       options: round.specials,
       disabled,
       onSelect: (specialAction) => action.selectSpecial(specialAction),

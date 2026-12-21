@@ -1,5 +1,5 @@
 import { CARD_CATEGORIES, cardCategoryDisplayName, specialDisplayName } from '../action/actionRules'
-import { actionSelectionFor, describeTargets, pickDisguise, targetPrompt, type ActionSelection, type OpenActionRoundView } from '../action/actionTargeting'
+import { actionSelectionFor, describeTargets, pickDisguise, targetPrompt, type ActionSelection, type OpenActionRoundView, type SelectedChoice } from '../action/actionTargeting'
 import type { AcceptedDecision } from '../action/actionView'
 import type { ActionSubmissionSession } from '../action/useActionSubmission'
 import type { BoardRoundStatus } from '../board/boardView'
@@ -102,6 +102,14 @@ function AcceptedSummary({ decision }: { readonly decision: AcceptedDecision | n
   )
 }
 
+function choiceName(choice: SelectedChoice): string {
+  switch (choice.kind) {
+    case 'card': return choice.card.name
+    case 'special': return choice.special.name
+    case 'pass': return 'Pass'
+  }
+}
+
 function RoundPlanSummary({ action, round, decision, illustrationSkin }: {
   readonly action: ActionSubmissionSession
   readonly round: OpenActionRoundView
@@ -146,7 +154,7 @@ function RoundPlanSummary({ action, round, decision, illustrationSkin }: {
             <>
               <p className="decision-grade">{otherChoice.kind === 'card' ? 'Card slot' : 'Faction slot'}</p>
               <button type="button" disabled={action.submitPhase.kind === 'submitting'} onClick={action.focusOther}>
-                {otherChoice.kind === 'card' ? otherChoice.card.name : otherChoice.kind === 'special' ? otherChoice.special.name : 'Pass'} · Edit targets
+                {choiceName(otherChoice)} · Edit targets
               </button>
               <TargetLines label="Other slot targets" lines={describeTargets(otherSelection.coordinates, targets)} />
             </>
@@ -188,10 +196,11 @@ function DecisionControls({ action, selection }: { readonly action: ActionSubmis
   const isSubmitting = action.submitPhase.kind === 'submitting'
   const round = action.view.kind === 'open' ? action.view : null
   const otherComplete = !round || !action.otherDraft || action.otherDraft.kind === 'none' || actionSelectionFor(round, action.otherDraft).isComplete
+  const confirmLabel = round?.twoSlot ? 'Commit round plan' : 'Confirm action'
   return (
     <div className="decision-controls">
       <button type="button" className="confirm-action" onClick={() => void action.confirm()} disabled={!selection.isComplete || !otherComplete || isSubmitting}>
-        {isSubmitting ? 'Submitting…' : round?.twoSlot ? 'Commit round plan' : 'Confirm action'}
+        {isSubmitting ? 'Submitting…' : confirmLabel}
       </button>
       <div className="decision-secondary">
         <button type="button" aria-pressed={action.draft.kind === 'pass'} onClick={action.choosePass} disabled={isSubmitting}>

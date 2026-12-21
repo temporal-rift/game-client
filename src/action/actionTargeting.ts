@@ -127,6 +127,17 @@ interface TargetNames {
   readonly opponents: readonly OpponentOption[]
 }
 
+function describePlayerTargets(coordinates: ActionCoordinates, playerName: (playerId: string) => string): string[] {
+  const playerIds = coordinates.targetPlayerIds ?? coordinates.nullifyTargets?.map((target) => target.playerId) ?? []
+  return playerIds.map((playerId) => {
+    const name = `Player: ${playerName(playerId)}`
+    const slot = coordinates.nullifyTargets?.find((target) => target.playerId === playerId)?.slot
+    if (!slot) return name
+    const slotName = slot === 'CARD' ? 'Card' : 'Faction'
+    return `${name} · ${slotName} slot`
+  })
+}
+
 /** One line per chosen target, by event title, outcome description, player name or disguise. */
 export function describeTargets(coordinates: ActionCoordinates, { events, opponents }: TargetNames): readonly string[] {
   const eventById = new Map(events.map((event) => [event.eventId, event]))
@@ -152,13 +163,7 @@ export function describeTargets(coordinates: ActionCoordinates, { events, oppone
   if (coordinates.targetPlayerId) {
     lines.push(`Player: ${playerName(coordinates.targetPlayerId)}`)
   }
-  for (const playerId of coordinates.targetPlayerIds ?? []) {
-    const slot = coordinates.nullifyTargets?.find((target) => target.playerId === playerId)?.slot
-    lines.push(`Player: ${playerName(playerId)}${slot ? ` · ${slot === 'CARD' ? 'Card' : 'Faction'} slot` : ''}`)
-  }
-  if (!coordinates.targetPlayerIds) for (const target of coordinates.nullifyTargets ?? []) {
-    lines.push(`Player: ${playerName(target.playerId)} · ${target.slot === 'CARD' ? 'Card' : 'Faction'} slot`)
-  }
+  lines.push(...describePlayerTargets(coordinates, playerName))
   if (coordinates.disguiseCategory) {
     lines.push(`Disguise: ${cardCategoryDisplayName(coordinates.disguiseCategory)}`)
   }

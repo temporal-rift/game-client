@@ -195,6 +195,18 @@ describe('playing an action on the board', () => {
     expect(screen.queryByRole('button', { name: 'Commit round plan' })).not.toBeInTheDocument()
   })
 
+  it('reconciles public readiness after a lost response without inventing a receipt', async () => {
+    const user = userEvent.setup()
+    const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [BO] })
+    const refreshed = roundState({ actionMode: 'TWO_SLOT', revision: 2, myRoundPlan: { cardAvailable: false, specialAvailable: false }, readyPlayerIds: [ME, BO] })
+    renderBoard({ initial, refreshed, respond: () => { throw new Error('connection lost') } })
+    await user.click(screen.getByRole('button', { name: 'Pass' }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    expect(await screen.findByText('Your plan is committed. Waiting for the private receipt.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText('Card slot · Empty')).not.toBeInTheDocument()
+  })
+
   it('discards an expired draft and shows the published neutral skip', async () => {
     const user = userEvent.setup()
     const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [BO] })

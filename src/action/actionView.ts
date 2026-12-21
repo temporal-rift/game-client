@@ -77,7 +77,7 @@ export type ActionRoundView =
       readonly gameId: string
       readonly eraNumber: number
       readonly roundNumber: number
-      readonly plan?: GameStateView['myRoundPlan']
+      readonly plan?: NonNullable<GameStateView['myRoundPlan']>
       readonly twoSlot?: boolean
       readonly hasSubmitted: boolean
       /** Null until an accepted decision for this round is recorded in game state. */

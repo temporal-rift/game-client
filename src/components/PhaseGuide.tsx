@@ -36,11 +36,16 @@ function actionGuideFor(view: BoardView): PhaseInstructions {
   let next: string
   const round = view.header.round?.number
   const title = `Round ${round ?? ''}: ${view.header.twoSlot ? 'commit your plan' : 'choose one action'}`
-  const instruction = view.header.twoSlot ? (view.roundStatus?.hasSubmitted
-    ? 'Your plan is committed. Wait for the round to close.'
-    : 'Choose a card and a faction special with independent targets. Either slot may be empty. Commit both together, or pass.') : view.roundStatus?.hasSubmitted
-    ? 'Your action is submitted. Wait for the other players; you cannot submit a second action this round.'
-    : 'Choose one playable card or available faction special, select its highlighted targets, review your choice, then confirm. You can also pass. Choices are secret and resolve together; submitting last gives no advantage.'
+  let instruction: string
+  if (view.header.twoSlot) {
+    instruction = view.roundStatus?.hasSubmitted
+      ? 'Your plan is committed. Wait for the round to close.'
+      : 'Choose a card and a faction special with independent targets. Either slot may be empty. Commit both together, or pass.'
+  } else {
+    instruction = view.roundStatus?.hasSubmitted
+      ? 'Your action is submitted. Wait for the other players; you cannot submit a second action this round.'
+      : 'Choose one playable card or available faction special, select its highlighted targets, review your choice, then confirm. You can also pass. Choices are secret and resolve together; submitting last gives no advantage.'
+  }
   if (round === 3) next = 'After everyone decides or time expires, the era resolves. Any detected paradox opens a separate reaction phase.'
   else if (round === 2) next = 'After this round resolves, updated public probability bands appear before Round 3 opens.'
   else next = 'After this round resolves, review the summary and any private information before choosing in Round 2.'

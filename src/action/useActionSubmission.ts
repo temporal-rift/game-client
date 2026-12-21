@@ -22,6 +22,52 @@ export type ActionDraft =
   | { readonly kind: 'special'; readonly specialAction: SpecialAction; readonly coordinates: ActionCoordinates }
   | { readonly kind: 'pass' }
 
+interface DraftPair {
+  readonly active: ActionDraft
+  readonly other: ActionDraft
+}
+
+const EMPTY_DRAFT: ActionDraft = { kind: 'none' }
+const EMPTY_DRAFTS: DraftPair = { active: EMPTY_DRAFT, other: EMPTY_DRAFT }
+
+function available(view: ActionRoundView, draft: ActionDraft): boolean {
+  return draft.kind === 'none' || (view.kind === 'open' && actionSelectionFor(view, draft).choice !== null)
+}
+
+function reconcileDrafts(view: ActionRoundView, drafts: DraftPair, newRound: boolean): DraftPair {
+  if (newRound || (view.kind === 'open' && view.hasSubmitted)) {
+    return drafts.active.kind === 'none' && drafts.other.kind === 'none' ? drafts : EMPTY_DRAFTS
+  }
+  const other = available(view, drafts.other) ? drafts.other : EMPTY_DRAFT
+  if (!available(view, drafts.active)) return { active: other, other: EMPTY_DRAFT }
+  if (other !== drafts.other) return { ...drafts, other }
+  return drafts
+}
+
+function sameChoice(left: ActionDraft, right: ActionDraft): boolean {
+  if (left.kind === 'card' && right.kind === 'card') return left.cardInstanceId === right.cardInstanceId
+  if (left.kind === 'special' && right.kind === 'special') return left.specialAction === right.specialAction
+  return false
+}
+
+function chooseDrafts(drafts: DraftPair, next: ActionDraft, twoSlot: boolean): DraftPair {
+  if (!twoSlot || next.kind === 'pass') return { active: next, other: EMPTY_DRAFT }
+  if (drafts.active.kind === next.kind) return { ...drafts, active: next }
+  const active = sameChoice(drafts.other, next) ? drafts.other : next
+  const other = drafts.active.kind === 'card' || drafts.active.kind === 'special' ? drafts.active : EMPTY_DRAFT
+  return { active, other }
+}
+
+function planSlots(drafts: DraftPair): Omit<SubmitRoundPlanRequest, 'planId'> {
+  const card = [drafts.active, drafts.other].find((draft) => draft.kind === 'card')
+  const special = [drafts.active, drafts.other].find((draft) => draft.kind === 'special')
+  const { targetPlayerIds: _legacyTargets, targetEventIds, sourceEventId: _sourceEvent, ...cardCoordinates } = card?.coordinates ?? {}
+  return {
+    card: card ? { cardInstanceId: card.cardInstanceId, ...cardCoordinates, targetEventIds: targetEventIds ?? undefined } : undefined,
+    special: special ? { specialAction: special.specialAction, ...special.coordinates } : undefined,
+  }
+}
+
 export type SubmitPhase = { readonly kind: 'idle' } | { readonly kind: 'submitting' } | { readonly kind: 'awaiting-projection' }
 
 /** A rejected or failed submission, kept until dismissed or the player makes a new choice. */
@@ -45,6 +91,11 @@ function submissionAccepted(state: GameStateSession['state'], submission: RoundS
   if (!state) return false
   if (isPlan(submission.request)) return state.myRoundPlan?.planId === submission.request.planId
   return hasAcceptedSubmission(state, { eraNumber: submission.eraNumber, window: 'ACTION', roundNumber: submission.roundNumber })
+}
+
+function actorReady(state: GameStateSession['state'], submission: RoundSubmission, playerId: string | null): boolean {
+  return Boolean(isPlan(submission.request) && playerId && state?.gameId === submission.gameId && state.eraNumber === submission.eraNumber
+    && state.roundNumber === submission.roundNumber && state.readyPlayerIds?.includes(playerId))
 }
 
 function roundKeyFor({ gameId, eraNumber, roundNumber }: Pick<RoundSubmission, 'gameId' | 'eraNumber' | 'roundNumber'>): string {
@@ -98,8 +149,8 @@ export interface ActionSubmissionSession {
  */
 export function useActionSubmission(options: UseActionSubmissionOptions): ActionSubmissionSession {
   const { apiBaseUrl, fetchFn, gameState, ownPlayerId } = options
-  const [draft, setDraft] = useState<ActionDraft>({ kind: 'none' })
-  const [otherDraft, setOtherDraft] = useState<ActionDraft>({ kind: 'none' })
+  const [drafts, setDrafts] = useState<DraftPair>(EMPTY_DRAFTS)
+  const { active: draft, other: otherDraft } = drafts
   const retryPlan = useRef<{ key: string; request: SubmitRoundPlanRequest } | null>(null)
   const [submitPhase, setSubmitPhase] = useState<SubmitPhase>({ kind: 'idle' })
   const [rejection, setRejection] = useState<SubmissionRejection | null>(null)
@@ -117,44 +168,18 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
     activeRoundKeyRef.current = roundKey
   }, [roundKey])
   const [seenRoundKey, setSeenRoundKey] = useState<string | null>(null)
-  const shouldResetForNewRound = seenRoundKey !== roundKey
-  const shouldResetForAcceptedRound = view.kind === 'open' && view.hasSubmitted && draft.kind !== 'none'
-  // Availability is server-reported and can change under a same-round refresh:
-  // a card or special that is no longer selectable must not stay confirmable.
-  const shouldResetForUnavailableSelection = view.kind === 'open' && draft.kind !== 'none' && actionSelectionFor(view, draft).choice === null
-  const otherUnavailable = view.kind === 'open' && otherDraft.kind !== 'none' && actionSelectionFor(view, otherDraft).choice === null
-  if (otherUnavailable) setOtherDraft({ kind: 'none' })
-  if (shouldResetForNewRound || shouldResetForAcceptedRound || shouldResetForUnavailableSelection) {
-    if (shouldResetForNewRound) {
-      setSeenRoundKey(roundKey)
-    }
-    if (draft.kind !== 'none') {
-      setDraft(shouldResetForUnavailableSelection && !shouldResetForNewRound && !shouldResetForAcceptedRound && !otherUnavailable ? otherDraft : { kind: 'none' })
-      if (shouldResetForUnavailableSelection) setOtherDraft({ kind: 'none' })
-    }
-    if (shouldResetForNewRound || shouldResetForAcceptedRound) {
-      setOtherDraft({ kind: 'none' })
-    }
-    if (submitPhase.kind !== 'idle') {
-      setSubmitPhase({ kind: 'idle' })
-    }
-  }
+  const newRound = seenRoundKey !== roundKey
+  const reconciledDrafts = reconcileDrafts(view, drafts, newRound)
+  if (newRound) setSeenRoundKey(roundKey)
+  if (reconciledDrafts !== drafts) setDrafts(reconciledDrafts)
+  if ((newRound || reconciledDrafts !== drafts) && submitPhase.kind !== 'idle') setSubmitPhase({ kind: 'idle' })
 
   const choose = useCallback((next: ActionDraft) => {
     if (submitPhase.kind !== 'idle') return
-    if (view.kind === 'open' && view.twoSlot) {
-      if (next.kind === 'pass') setOtherDraft({ kind: 'none' })
-      else if ((next.kind === 'card' || next.kind === 'special') && draft.kind !== next.kind) {
-        if (draft.kind === 'card' || draft.kind === 'special') setOtherDraft(draft)
-        else if (otherDraft.kind === next.kind) setOtherDraft({ kind: 'none' })
-        if (next.kind === 'card' && otherDraft.kind === 'card' && next.cardInstanceId === otherDraft.cardInstanceId) next = otherDraft
-        if (next.kind === 'special' && otherDraft.kind === 'special' && next.specialAction === otherDraft.specialAction) next = otherDraft
-      }
-    }
-    setDraft(next)
+    setDrafts((current) => chooseDrafts(current, next, view.kind === 'open' && view.twoSlot === true))
     setSubmitPhase({ kind: 'idle' })
     setRejection(null)
-  }, [view, draft, otherDraft, submitPhase.kind])
+  }, [view, submitPhase.kind])
 
   const selectCard = useCallback(
     (cardInstanceId: string, coordinates: ActionCoordinates = {}) => choose({ kind: 'card', cardInstanceId, coordinates }),
@@ -170,19 +195,20 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
 
   const clearDraft = useCallback(() => {
     if (submitPhase.kind !== 'idle') return
-    setDraft(otherDraft)
-    setOtherDraft({ kind: 'none' })
+    setDrafts((current) => ({ active: current.other, other: EMPTY_DRAFT }))
     setRejection(null)
-  }, [otherDraft, submitPhase.kind])
+  }, [submitPhase.kind])
   const focusOther = useCallback(() => {
     if (submitPhase.kind !== 'idle') return
-    setDraft(otherDraft)
-    setOtherDraft(draft)
-  }, [draft, otherDraft, submitPhase.kind])
+    setDrafts((current) => ({ active: current.other, other: current.active }))
+  }, [submitPhase.kind])
 
   const retarget = useCallback((coordinates: ActionCoordinates) => {
     if (submitPhase.kind !== 'idle') return
-    setDraft((previous) => (previous.kind === 'card' || previous.kind === 'special' ? { ...previous, coordinates } : previous))
+    setDrafts((previous) => {
+      const active = previous.active
+      return active.kind === 'card' || active.kind === 'special' ? { ...previous, active: { ...active, coordinates } } : previous
+    })
     setRejection(null)
   }, [submitPhase.kind])
 
@@ -190,8 +216,7 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
 
   const awaitingProjection = useCallback(() => {
     setSubmitPhase({ kind: 'awaiting-projection' })
-    setDraft({ kind: 'none' })
-    setOtherDraft({ kind: 'none' })
+    setDrafts(EMPTY_DRAFTS)
   }, [])
 
   const { mutateAsync: submit } = useMutation({
@@ -205,8 +230,7 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
       const refreshed = await gameState.refresh()
       if (activeRoundKeyRef.current !== submittedRoundKey) return
       if (submissionAccepted(refreshed, submission)) {
-        setDraft({ kind: 'none' })
-        setOtherDraft({ kind: 'none' })
+        setDrafts(EMPTY_DRAFTS)
         setSubmitPhase({ kind: 'idle' })
       } else {
         awaitingProjection()
@@ -215,13 +239,16 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
     onError: async (error, submission) => {
       const reconciled = await gameState.refresh()
       const accepted = submissionAccepted(reconciled, submission)
+      const ready = actorReady(reconciled, submission, ownPlayerId)
       const isServerAnswer = error instanceof ApiProblemError
-      if (isServerAnswer || !accepted) {
-        const label = isServerAnswer && error.slot ? `${error.slot === 'CARD' ? 'Card' : 'Faction'} slot: ` : ''
+      if (isServerAnswer || (!accepted && !ready)) {
+        const slot = isServerAnswer ? error.slot : null
+        const slotName = slot === 'CARD' ? 'Card' : 'Faction'
+        const label = slot ? `${slotName} slot: ` : ''
         setRejection({ message: label + actionErrorMessage(error), code: isServerAnswer ? error.code : null })
       }
       if (activeRoundKeyRef.current !== roundKeyFor(submission)) return
-      if (accepted) {
+      if (accepted || ready) {
         awaitingProjection()
       } else {
         setSubmitPhase({ kind: 'idle' })
@@ -243,21 +270,15 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
     let request: RoundSubmission['request'] = requestFor(draft)
     if (view.twoSlot) {
       if (otherDraft.kind !== 'none' && !actionSelectionFor(view, otherDraft).isComplete) return
-      const card = draft.kind === 'card' ? draft : otherDraft.kind === 'card' ? otherDraft : null
-      const special = draft.kind === 'special' ? draft : otherDraft.kind === 'special' ? otherDraft : null
-      const { targetPlayerIds: _legacyTargets, targetEventIds, sourceEventId: _sourceEvent, ...cardCoordinates } = card?.coordinates ?? {}
-      const slots = {
-        card: card ? { cardInstanceId: card.cardInstanceId, ...cardCoordinates, targetEventIds: targetEventIds ?? undefined } : undefined,
-        special: special ? { specialAction: special.specialAction, ...special.coordinates } : undefined,
-      }
+      const slots = planSlots(drafts)
       const key = JSON.stringify([gameId, eraNumber, roundNumber, slots])
-      if (!retryPlan.current || retryPlan.current.key !== key) retryPlan.current = { key, request: { planId: crypto.randomUUID(), ...slots } }
+      if (retryPlan.current?.key !== key) retryPlan.current = { key, request: { planId: crypto.randomUUID(), ...slots } }
       request = retryPlan.current.request
     }
     setSubmitPhase({ kind: 'submitting' })
     setRejection(null)
     await submit({ gameId, eraNumber, roundNumber, request }).catch(() => undefined)
-  }, [view, draft, otherDraft, submitPhase.kind, submit])
+  }, [view, draft, otherDraft, drafts, submitPhase.kind, submit])
 
   return useMemo(
     () => ({ view, draft, otherDraft, focusOther, submitPhase, rejection, selectCard, selectSpecial, choosePass, retarget, clearDraft, confirm, dismissRejection }),
