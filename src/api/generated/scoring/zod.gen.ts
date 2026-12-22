@@ -10,6 +10,20 @@ export const zFaction = z.enum([
     'ACTIVISTS'
 ]);
 
+/**
+ * Public seat result. Replace the cumulative total on delivery. Never add the delta on retry.
+ */
+export const zObjectiveMark = z.object({
+    playerId: z.uuid(),
+    delta: z.int().gte(0).lte(1),
+    total: z.int().gte(0).lte(5)
+});
+
+export const zEraObjectiveMarks = z.object({
+    eraNumber: z.int().gte(1).lte(5),
+    marks: z.array(zObjectiveMark).min(1)
+});
+
 export const zScoreDelta = z.object({
     playerId: z.uuid(),
     pointsDelta: z.int(),
@@ -42,6 +56,7 @@ export const zMatchPointsMatchPoints = z.object({
 });
 
 export const zPlayerScore = z.object({
+    objectiveMarks: z.int().gte(0).lte(5).optional(),
     playerId: z.uuid(),
     playerName: z.string(),
     score: z.int(),
@@ -71,6 +86,7 @@ export const zEraHistory = z.object({
 });
 
 export const zScoresHistoryResponse = z.object({
+    objectiveMarkHistory: z.array(zEraObjectiveMarks).optional(),
     gameId: z.uuid(),
     history: z.array(zEraHistory)
 });

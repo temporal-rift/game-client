@@ -53,6 +53,8 @@ export function scoreReasonLabel(reason: string): string {
 export interface ResultsPlayerEntry {
   readonly playerId: string
   readonly playerName: string | null
+  readonly objectiveMode?: boolean
+  readonly objectiveMarks?: number
   readonly score: number
   readonly matchPoints?: MatchPoints
   readonly isWinner: boolean
@@ -121,6 +123,7 @@ function orderedPlayersFrom(
   scores: ScoresResponse | null,
   isRevealed: boolean,
   usesEraPlacement: boolean,
+  objectiveMode: boolean,
 ): readonly ResultsPlayerEntry[] {
   const winTypeByWinner = new Map(result.winners.map((winner) => [winner.playerId, winner.winType] as const))
   const scoreByPlayer = new Map(result.finalScores.map((entry) => [entry.playerId, entry] as const))
@@ -135,6 +138,7 @@ function orderedPlayersFrom(
     playerId,
     playerName: playerNameFor(playerId, players, scores),
     score: scoreByPlayer.get(playerId)?.score ?? players.find((player) => player.playerId === playerId)?.score ?? 0,
+    ...(objectiveMode && { objectiveMode, objectiveMarks: scoreByPlayer.get(playerId)?.objectiveMarks }),
     ...(usesEraPlacement && { matchPoints: scoreByPlayer.get(playerId)?.matchPoints ?? undefined }),
     isWinner: winTypeByWinner.has(playerId),
     faction: factionForPlayer(playerId, isRevealed, result, scores, players),
@@ -187,7 +191,7 @@ export function selectResultsView(
   }
   const isRevealed = result.revealBoundary === 'FACTIONS_AND_SCORES_PUBLIC'
   const players = state.players
-  const ordered = orderedPlayersFrom(result, players, scores, isRevealed, state.victory?.standingsFormat === 'ERA_PLACEMENT')
+  const ordered = orderedPlayersFrom(result, players, scores, isRevealed, !state.objectiveMarkRules && state.victory?.standingsFormat === 'ERA_PLACEMENT', Boolean(state.objectiveMarkRules))
 
   return {
     kind: 'complete',
@@ -196,6 +200,6 @@ export function selectResultsView(
     winners: ordered.filter((entry) => entry.isWinner),
     scores: ordered,
     isRevealed,
-    explanations: explanationsFrom(history, players, scores, ownPlayerId),
+    explanations: state.objectiveMarkRules ? [] : explanationsFrom(history, players, scores, ownPlayerId),
   }
 }

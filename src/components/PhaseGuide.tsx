@@ -46,7 +46,7 @@ function actionGuideFor(view: BoardView): PhaseInstructions {
       ? 'Your action is submitted. Wait for the other players; you cannot submit a second action this round.'
       : 'Choose one playable card or available faction special, select its highlighted targets, review your choice, then confirm. You can also pass. Choices are secret and resolve together; submitting last gives no advantage.'
   }
-  if (round === 3) next = 'After everyone decides or time expires, the era resolves. Any detected paradox opens a separate reaction phase.'
+  if (round === 3 || (round === 2 && view.objective)) next = 'After everyone decides or time expires, the era resolves. Any detected paradox opens a separate reaction phase.'
   else if (round === 2) next = 'After this round resolves, updated public probability bands appear before Round 3 opens.'
   else next = 'After this round resolves, review the summary and any private information before choosing in Round 2.'
   return { title, instruction, next }

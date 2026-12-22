@@ -36,6 +36,8 @@ export interface HandCardOption {
 }
 
 export interface EventOutcomeOption {
+  readonly openingWeight?: number
+  readonly openingEligible?: boolean
   readonly outcomeId: string
   readonly description: string
 }
@@ -48,6 +50,7 @@ export interface ActiveEventOption {
 }
 
 export interface SpecialActionOption {
+  readonly foresightModes?: SpecialActionAvailability['foresightModes']
   readonly specialAction: SpecialAction
   readonly name: string
   readonly effectSummary: string
@@ -78,6 +81,8 @@ export type ActionRoundView =
       readonly eraNumber: number
       readonly roundNumber: number
       readonly plan?: NonNullable<GameStateView['myRoundPlan']>
+      readonly objectiveMode?: boolean
+      readonly preview?: GameStateView['myForesightPreview']
       readonly twoSlot?: boolean
       readonly hasSubmitted: boolean
       /** Null until an accepted decision for this round is recorded in game state. */
@@ -121,7 +126,7 @@ export function activeEventOptions(events: readonly ActiveEvent[]): readonly Act
     eventId,
     title,
     carryOverState,
-    outcomes: outcomes.map(({ outcomeId, description }) => ({ outcomeId, description })),
+    outcomes: outcomes.map(({ outcomeId, description, openingWeight, openingEligible }) => ({ outcomeId, description, ...(openingWeight !== undefined && { openingWeight, openingEligible }) })),
   }))
 }
 
@@ -169,6 +174,7 @@ function specialOptionsFor(
       const budget = budgets.find((entry) => entry.specialAction === specialAction) ?? null
       return {
         specialAction,
+        ...(serverAvailability?.foresightModes && { foresightModes: serverAvailability.foresightModes }),
         name: specialDisplayName(specialAction),
         effectSummary: specialEffectSummary(specialAction),
         targetMode: specialTargetMode(specialAction),
@@ -247,6 +253,7 @@ export function selectActionRoundView(state: GameStateView | null, ownPlayerId: 
 
   return {
     kind: 'open',
+    ...(state.objectiveMarkRules && { objectiveMode: true, preview: state.myForesightPreview }),
     gameId: state.gameId,
     eraNumber: state.eraNumber,
     roundNumber: state.roundNumber,

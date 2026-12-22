@@ -82,8 +82,12 @@ function DraftSummary({
           {(['CARD', 'SPECIAL'] as const).map((slot) => <button key={slot} type="button" aria-pressed={selection.coordinates.nullifyTargets?.some((target) => target.playerId === playerId && target.slot === slot) ?? false} onClick={() => onRetarget({ ...selection.coordinates, nullifyTargets: [...(selection.coordinates.nullifyTargets ?? []).filter((target) => target.playerId !== playerId), { playerId, slot }] })}>{slot === 'CARD' ? 'Card' : 'Faction'}</button>)}
         </fieldset>
       ))}
+      {round.objectiveMode && choice.kind === 'special' && choice.special.specialAction === 'FORESIGHT' && <fieldset aria-label="Forecast mode">
+        {choice.special.foresightModes?.map(mode => <button key={mode} type="button" aria-pressed={selection.coordinates.foresightMode === mode} onClick={() => onRetarget({ foresightMode: mode })}>{mode.replaceAll('_', ' ')}</button>)}
+        {selection.coordinates.foresightMode === 'RESERVE' && round.preview?.revealedEvents.map(event => <div key={event.catalogEventId}><strong>{event.title}</strong>{event.outcomes.map((outcome, index) => <button type="button" key={outcome.catalogOutcomeId} aria-pressed={selection.coordinates.reservation?.catalogEventId === event.catalogEventId && selection.coordinates.reservation.outcomeIndex === index} onClick={() => onRetarget({ foresightMode: 'RESERVE', reservation: { catalogEventId: event.catalogEventId, outcomeIndex: index } })}>{outcome.description} · {outcome.initialProbability}%</button>)}</div>)}
+      </fieldset>}
       {prompt && <p className="decision-hint">{prompt}</p>}
-      <p className="decision-effect">{choice.kind === 'card' ? choice.card.effectSummary : choice.special.effectSummary}</p>
+      <p className="decision-effect">{choice.kind === 'card' ? choice.card.effectSummary : round.objectiveMode ? 'Use the available faction action and choose its fixed targets.' : choice.special.effectSummary}</p>
     </>
   )
 }
@@ -212,7 +216,7 @@ function DecisionControls({ action, selection }: { readonly action: ActionSubmis
           </button>
         )}
       </div>
-      <p className="decision-rule">{round?.twoSlot ? 'Both slots lock together. Either may be empty.' : 'One action or a pass this round'}</p>
+      <p className="decision-rule">{round?.twoSlot ? 'Both slots lock irrevocably together. Either may be empty.' : 'One action or a pass this round'}</p>
     </div>
   )
 }

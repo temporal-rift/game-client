@@ -13,6 +13,7 @@ import type { ResultsSession } from '../results/useResults'
 import type { RoundSummaryView } from '../round-summary/roundSummaryView'
 import { BoardDecisionAreas, type BoardDecisionSessions } from './BoardDecisionAreas'
 import { BoardRoundSummary } from './BoardRoundSummary'
+import { ObjectiveStandings } from './ObjectiveStandings'
 import { EraStandings } from './EraStandings'
 import { ResultsPanel } from './ResultsPanel'
 import { ActionRail } from './ActionRail'
@@ -97,6 +98,7 @@ function boardControlsFor(action: ActionSubmissionSession, round: OpenActionRoun
     },
     events: targeting && {
       ...targeting,
+      rewrite: round.objectiveMode && selectedSpecial === 'REWRITE',
       onPickEvent: (eventId) => action.retarget(pickEvent(targetMode, coordinates, eventId, listSize)),
       onPickOutcome: (eventId, outcomeId) => action.retarget(pickOutcome(targetMode, coordinates, eventId, outcomeId)),
     },
@@ -207,7 +209,7 @@ export function AppShell({
         <PhaseDeadline header={header} />
       </header>
       {failure && <LoadError message={failure.message} onRetry={onRetry} />}
-      <PlayerReference faction={view.faction.faction} />
+      <PlayerReference faction={view.faction.faction} objectiveMode={Boolean(view.objective)} />
       {!terminal && <PhaseGuide view={view} handSelection={handSelection} declaration={declaration} decisionPending={action?.submitPhase.kind === 'submitting' || action?.submitPhase.kind === 'awaiting-projection' || paradox?.submitPhase.kind === 'submitting' || paradox?.submitPhase.kind === 'awaiting-projection'} />}
 
       <BoardDecisionAreas declaration={declaration} />
@@ -224,7 +226,8 @@ export function AppShell({
           </section>
         )}
         <PlayerStrip players={view.players} targeting={controls?.players} />
-        {view.faction.usesEraPlacement && <EraStandings history={eraHistory} players={view.players} onRetry={onRetryEraHistory} />}
+        {view.objective && <ObjectiveStandings view={view} history={eraHistory} />}
+          {view.faction.usesEraPlacement && <EraStandings history={eraHistory} players={view.players} onRetry={onRetryEraHistory} />}
         <main className={terminal ? 'game-board-layout has-results' : 'game-board-layout'}>
           <FactionIntelPanel faction={view.faction} illustrationSkin={illustrationSkin} action={controls?.specials} />
           {terminal ? (

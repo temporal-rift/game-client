@@ -15,21 +15,94 @@ export const zPhase = z.enum([
     'GAME_ENDED'
 ]);
 
+/**
+ * Private preview coordinate present only for RESERVE.
+ */
+export const zForesightReservation = z.object({
+    catalogEventId: z.uuid(),
+    outcomeIndex: z.int().gte(0).lte(2)
+});
+
+/**
+ * Selects objective mode for the entire game. Omission preserves legacy victory rules.
+ */
+export const zObjectiveMarkRules = z.object({
+    maxEras: z.int().gte(5).lte(5),
+    maxMarksPerEra: z.int().gte(1).lte(1)
+});
+
+/**
+ * Only playerId may see this reservation. Both instance IDs are present exactly for ACTIVATED. Retries preserve the binding to the same fresh reveal.
+ */
+export const zForesightReservationState = z.object({
+    gameId: z.uuid(),
+    eraNumber: z.int().gte(1),
+    playerId: z.uuid(),
+    reservedEra: z.int().gte(2).lte(5),
+    catalogEventId: z.uuid(),
+    outcomeIndex: z.int().gte(0).lte(2),
+    status: z.enum([
+        'RESERVED',
+        'ACTIVATED',
+        'EXPIRED'
+    ]),
+    boundEventId: z.uuid().optional(),
+    boundOutcomeId: z.uuid().optional()
+});
+
+export const zConfirmedConnection = z.object({
+    eventId: z.uuid(),
+    outcomeId: z.uuid(),
+    eraNumber: z.int().gte(1)
+});
+
+export const zOutcomeTarget = z.object({
+    eventId: z.uuid(),
+    outcomeId: z.uuid()
+});
+
+/**
+ * Visible only to playerId. QUALIFIED means qualified is true and requires OUTCOME_APPLIED for this event in the same era. All other reasons require false.
+ */
+export const zEraObjectiveEvaluation = z.object({
+    eraNumber: z.int().gte(1).lte(5),
+    playerId: z.uuid(),
+    eventId: z.uuid(),
+    targetOutcomeId: z.uuid().optional(),
+    qualified: z.boolean(),
+    reason: z.enum([
+        'QUALIFIED',
+        'CANCELLED',
+        'TARGET_REMOVED',
+        'NOT_CLEAN',
+        'NOT_SOLE_LEADER',
+        'NOT_LEADING',
+        'NOT_CAUSAL',
+        'REFERENCE_REMOVED',
+        'NO_CONTRIBUTION',
+        'INSUFFICIENT_GAIN',
+        'RESTART_INELIGIBLE',
+        'INFEASIBLE',
+        'BLOCKED',
+        'NO_VALID_COMPARISON'
+    ])
+});
+
+/**
+ * Public seat result. Replace the cumulative total on delivery. Never add the delta on retry.
+ */
+export const zObjectiveMark = z.object({
+    playerId: z.uuid(),
+    delta: z.int().gte(0).lte(1),
+    total: z.int().gte(0).lte(5)
+});
+
 export const zEventOutcome = z.object({
+    openingWeight: z.int().gte(0).lte(90).optional(),
+    openingEligible: z.boolean().optional(),
     outcomeId: z.uuid(),
     description: z.string(),
     initialProbability: z.int().gte(0).lte(100)
-});
-
-export const zActiveEvent = z.object({
-    eventId: z.uuid(),
-    title: z.string(),
-    carryOverState: z.enum([
-        'FRESH',
-        'CASCADED',
-        'STALLED'
-    ]),
-    outcomes: z.array(zEventOutcome)
 });
 
 /**
@@ -86,6 +159,8 @@ export const zPublicBandEvent = z.object({
 });
 
 export const zPublicDeclaration = z.object({
+    openingWeight: z.int().gte(0).lte(90).optional(),
+    qualifyingWeight: z.int().gte(0).optional(),
     playerId: z.uuid(),
     mode: z.enum(['RALLY', 'MOMENTUM']),
     targetEventId: z.uuid(),
@@ -403,25 +478,6 @@ export const zSpecialBudget = z.object({
     remainingUsesThisGame: z.int().gte(0)
 });
 
-export const zActorRoundPlanSpecial = z.object({
-    specialAction: zEnumsSpecialAction,
-    targetEventId: z.uuid().optional(),
-    targetOutcomeId: z.uuid().optional(),
-    targetPlayerId: z.uuid().optional()
-});
-
-/**
- * Caller-only current round state. The accepted plan ID identifies a locked plan.
- */
-export const zActorRoundPlan = z.object({
-    cardAvailable: z.boolean(),
-    specialAvailable: z.boolean(),
-    planId: z.uuid().optional(),
-    card: zActorRoundPlanCard.optional(),
-    special: zActorRoundPlanSpecial.optional(),
-    declaration: zActorRoundPlanDeclaration.optional()
-});
-
 export const zSpecialAction = zEnumsSpecialAction;
 
 export const zEnumsSpecialActionUnavailableReason = z.enum([
@@ -432,15 +488,6 @@ export const zEnumsSpecialActionUnavailableReason = z.enum([
     'GAME_BUDGET_EXHAUSTED',
     'ERA_BUDGET_EXHAUSTED'
 ]);
-
-/**
- * The caller's own availability of one faction special for the current action round.
- */
-export const zSpecialActionAvailability = z.object({
-    specialAction: zEnumsSpecialAction,
-    isAvailableThisRound: z.boolean(),
-    unavailableReason: zEnumsSpecialActionUnavailableReason.nullish()
-});
 
 export const zSpecialActionUnavailableReason = zEnumsSpecialActionUnavailableReason;
 
@@ -459,6 +506,84 @@ export const zGameWinner = z.object({
 
 export const zWinCondition = zEnumsWinCondition;
 
+export const zEventThemeEventTheme = z.enum([
+    'POLITICS',
+    'CONFLICT',
+    'INFRASTRUCTURE',
+    'KNOWLEDGE',
+    'ANOMALY',
+    'SURVIVAL'
+]);
+
+export const zEventTheme = zEventThemeEventTheme;
+
+/**
+ * Public only once the Weaver has established a link. Omit pendingLink when none is pending.
+ */
+export const zWeaverConnection = z.object({
+    gameId: z.uuid(),
+    eraNumber: z.int().gte(1),
+    playerId: z.uuid(),
+    confirmedHistory: z.array(zConfirmedConnection),
+    activeLinks: z.array(zConfirmedConnection),
+    successorThemes: z.array(zEventThemeEventTheme).max(2),
+    openingMatchingEventIds: z.array(z.uuid()),
+    pendingLink: zOutcomeTarget.optional()
+});
+
+export const zActiveEvent = z.object({
+    theme: zEventThemeEventTheme.optional(),
+    successorThemes: z.tuple([zEventThemeEventTheme, zEventThemeEventTheme]).optional(),
+    eventId: z.uuid(),
+    title: z.string(),
+    carryOverState: z.enum([
+        'FRESH',
+        'CASCADED',
+        'STALLED'
+    ]),
+    outcomes: z.array(zEventOutcome)
+});
+
+export const zForesightModeForesightMode = z.enum([
+    'WRITE_AND_PREVIEW',
+    'WRITE',
+    'PREVIEW_ONLY',
+    'RESERVE'
+]);
+
+export const zForesightMode = zForesightModeForesightMode;
+
+/**
+ * The caller's own availability of one faction special for the current action round.
+ */
+export const zSpecialActionAvailability = z.object({
+    foresightModes: z.array(zForesightModeForesightMode).optional(),
+    specialAction: zEnumsSpecialAction,
+    isAvailableThisRound: z.boolean(),
+    unavailableReason: zEnumsSpecialActionUnavailableReason.nullish()
+});
+
+export const zActorRoundPlanSpecial = z.object({
+    foresightMode: zForesightModeForesightMode.optional(),
+    reservation: zForesightReservation.optional(),
+    specialAction: zEnumsSpecialAction,
+    targetEventId: z.uuid().optional(),
+    targetOutcomeId: z.uuid().optional(),
+    targetPlayerId: z.uuid().optional()
+});
+
+/**
+ * Caller-only current round state. The accepted plan ID identifies a locked plan.
+ */
+export const zActorRoundPlan = z.object({
+    cardAvailable: z.boolean(),
+    specialAvailable: z.boolean(),
+    planId: z.uuid().optional(),
+    card: zActorRoundPlanCard.optional(),
+    special: zActorRoundPlanSpecial.optional(),
+    declaration: zActorRoundPlanDeclaration.optional()
+});
+
 /**
  * An exact, non-negative number of era-placement match points, written as a fraction in lowest terms. The denominator divides 60, because at most five seats share integer awards. Equal values have equal fields, so a tie is exact. Compare two values by cross-multiplication and never round them.
  */
@@ -468,6 +593,7 @@ export const zMatchPointsMatchPoints = z.object({
 });
 
 export const zPlayerInGame = z.object({
+    objectiveMarks: z.int().gte(0).lte(5).optional(),
     playerId: z.uuid(),
     playerName: z.string().nullish(),
     score: z.int(),
@@ -477,6 +603,7 @@ export const zPlayerInGame = z.object({
 });
 
 export const zFinalScore = z.object({
+    objectiveMarks: z.int().gte(0).lte(5).optional(),
     playerId: z.uuid(),
     score: z.int(),
     matchPoints: zMatchPointsMatchPoints.optional()
@@ -508,6 +635,7 @@ export const zEraStanding = z.object({
 });
 
 export const zGameHistoryEra = z.object({
+    objectiveMarks: z.array(zObjectiveMark).min(1).optional(),
     eraNumber: z.int().gte(1),
     outcomes: z.array(zResolvedOutcome),
     paradoxesCascaded: z.int().gte(0),
@@ -531,7 +659,16 @@ export const zVictoryRulesVictoryRules = z.object({
     winScoreThreshold: z.int().gte(1).optional()
 });
 
+/**
+ * In objective mode include each objective field when its source exists. Known empty private lists are empty arrays. Use banked totals independently of legacy scores, placement and objective progress.
+ */
 export const zPlayerGameStateResponse = z.object({
+    objectiveMarkRules: zObjectiveMarkRules.optional(),
+    myObjectiveMarks: z.int().gte(0).lte(5).optional(),
+    myObjectiveEvaluations: z.array(zEraObjectiveEvaluation).optional(),
+    myForesightReservation: zForesightReservationState.optional(),
+    myWriting: zOutcomeTarget.optional(),
+    weaverConnection: zWeaverConnection.optional(),
     gameId: z.uuid(),
     eraNumber: z.int(),
     victory: zVictoryRulesVictoryRules.optional(),
@@ -588,10 +725,10 @@ export const zGetGameStatePath = z.object({
  * only the caller's earned and private state. `revision`/`lastUpdatedAt` are freshness markers for polling
  * one game and never promise global or cross-topic event order. After reload or a failed submission the
  * client SHALL refresh this view and retry at most once against the fresh era/round/deadline coordinates.
- * Only entitled fields are serialized: exact live probabilities appear solely in the caller's own
- * `myRevealedIntel`, carry-forward weights never appear, and private score reasons beyond the published
- * history shape are omitted. Each outcome's `initialProbability` is the card's printed starting weight,
- * public card data rather than live state.
+ * Each outcome's `initialProbability` is its printed starting weight. In objective mode,
+ * `openingWeight` and `openingEligible` publish the fixed era opening for fresh and carried events.
+ * Later exact weights appear only in the caller's own `myRevealedIntel`. Private score reasons
+ * beyond the published history shape are omitted.
  *
  */
 export const zGetGameStateResponse = zPlayerGameStateResponse;

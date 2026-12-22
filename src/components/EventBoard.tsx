@@ -13,6 +13,7 @@ import { revealedKnowledgeKey } from '../knowledge/knowledgeLabels'
 /** Present only while the selected card or special targets events or their outcomes. */
 export interface EventTargeting {
   readonly targetMode: TargetMode
+  readonly rewrite?: boolean
   readonly coordinates: ActionCoordinates
   readonly disabled: boolean
   readonly onPickEvent: (eventId: string) => void
@@ -53,6 +54,8 @@ function OutcomeContent({ outcome, markers }: { readonly outcome: BoardOutcome; 
   return (
     <>
       <span className="outcome-label">{outcome.description}</span>
+      {outcome.printedWeight !== undefined && <span>Printed {outcome.printedWeight}%</span>}
+      {outcome.openingWeight !== undefined && <span>Opening {outcome.openingWeight}% · {outcome.openingEligible ? 'Eligible' : 'Ineligible'}{outcome.openingRank !== undefined && ` · Opening rank ${outcome.openingRank}`}</span>}
       {markers.map((marker) => (
         <span key={marker} className="outcome-marker">
           {marker}
@@ -122,7 +125,7 @@ function OutcomeList({ event, targeting }: { readonly event: BoardEvent; readonl
               type="button"
               className="outcome-row"
               aria-pressed={marker !== null}
-              disabled={targeting.disabled || isSource}
+              disabled={targeting.disabled || isSource || Boolean(targeting.rewrite && (!outcome.openingEligible || outcome.openingWeight === undefined || !event.outcomes.some(entry => entry.openingEligible && (entry.openingWeight ?? 0) > outcome.openingWeight!)))}
               onClick={() => targeting.onPickOutcome(event.eventId, outcome.outcomeId)}
             >
               <span className="outcome-radio" aria-hidden="true" />
@@ -186,6 +189,7 @@ function ActionEventGrid({
             <div className="event-card-body">
               <EventMeta event={event} eventIndex={eventIndex} />
               <h3>{event.title}</h3>
+              {event.theme && <p>{event.theme} · Successors {event.successorThemes?.join(', ')}</p>}
               <OutcomeList event={event} targeting={targeting} />
               <EventKnowledge event={event} />
               {targeting && <p className="event-target-hint">{targetingFooter(event, targeting)}</p>}
@@ -268,6 +272,7 @@ function ParadoxEventGrid({
                 </ul>
               )}
               <h3>{event.title}</h3>
+              {event.theme && <p>{event.theme} · Successors {event.successorThemes?.join(', ')}</p>}
               {isAffected && targeting ? (
                 <ParadoxOutcomeList event={event} affectedOutcomeIds={affectedOutcomeIds} targeting={targeting} />
               ) : (

@@ -77,6 +77,8 @@ export type RevealedKnowledgeEntry =
     }
 
 export interface DeclarationEntry {
+  readonly openingWeight?: number
+  readonly qualifyingWeight?: number
   readonly playerId: string
   readonly playerName: string
   readonly mode: 'RALLY' | 'MOMENTUM'
@@ -210,7 +212,8 @@ function declarationEntries(
   eventLookup: ReadonlyMap<string, EventLookupEntry>,
   playerLookup: ReadonlyMap<string, string>,
 ): readonly DeclarationEntry[] {
-  return declarations.map(({ playerId, mode, targetEventId, targetOutcomeId, eraNumber }) => ({
+  return declarations.map(({ playerId, mode, targetEventId, targetOutcomeId, eraNumber, openingWeight, qualifyingWeight }) => ({
+    ...(openingWeight !== undefined && { openingWeight, qualifyingWeight }),
     playerId,
     playerName: nameFor(playerId, playerLookup),
     mode,
