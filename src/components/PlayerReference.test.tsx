@@ -5,6 +5,16 @@ import { CARD_REFERENCE, FACTION_REFERENCE } from '../reference/playerReference'
 import { PlayerReference } from './PlayerReference'
 
 describe('PlayerReference', () => {
+  it('searches and renders the special descriptions for the active objective rules', () => {
+    render(<PlayerReference objectiveMode />)
+    fireEvent.click(screen.getByRole('button', { name: 'Cards & factions' }))
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'catalog' } })
+    expect(screen.getByRole('heading', { name: 'Prophets' })).toBeVisible()
+    expect(screen.getByText(/Round 1 can write a current outcome/)).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Erasers' })).toBeNull()
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'a miss costs points' } })
+    expect(screen.getByText(/No matching rules/)).toBeVisible()
+  })
   it('covers every card and faction from the contracts', () => {
     expect(Object.keys(CARD_REFERENCE).sort()).toEqual([...CARD_TYPES].sort())
     expect(Object.keys(FACTION_REFERENCE).sort()).toEqual([...FACTIONS].sort())

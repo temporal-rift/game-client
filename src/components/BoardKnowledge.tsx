@@ -51,6 +51,7 @@ export function DeclarationObservation({ entry }: { readonly entry: DeclarationE
       <KnowledgeScope scope="public" />
       <strong>{entry.playerName} · {entry.modeName}</strong>
       <span>{entry.eventTitle} → {entry.outcomeDescription}</span>
+      {entry.openingWeight !== undefined && <span>Opening {entry.openingWeight}% · Qualifying {entry.qualifyingWeight}%</span>}
       <small>Era {entry.eraNumber}</small>
     </span>
   )

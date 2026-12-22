@@ -113,6 +113,8 @@ In two-slot games, the action rail presents independent card and faction choices
 
 Deploy a two-slot-capable client before creating two-slot games. Keep that capability available throughout the lifetime of those games, including reconnects and client rollbacks. A previous client that supports only single-slot actions cannot submit or recover two-slot plans. Validate client deployment and rollback compatibility in the [integrated rollout gate](https://github.com/temporal-rift/infrastructure/issues/179) before enabling the mode.
 
+Objective-mark games additionally require a client that supports the objective edition, including Foresight modes and private catalog reservation recovery. Keep an objective-capable rollback version available until those games end. A two-slot client without objective support cannot safely commit or recover an objective Foresight choice.
+
 Earned Scan probabilities appear beside their event outcomes, marked private with observation round and era-end expiry. The faction panel lists current-era Scan, Trace and Intercept results under "Your earned knowledge", preserving Mimic attribution and revealed card grades. Public Rally/Momentum declarations appear on their players and outcomes; Expose facts appear on their target players and signature events. Absent knowledge categories add no empty-state paragraphs.
 
 [Human-playable game milestone](https://github.com/temporal-rift/game-client/milestone/1) · [Gameplay umbrella issue](https://github.com/temporal-rift/game-client/issues/11) · [Project board](https://github.com/orgs/temporal-rift/projects/4)

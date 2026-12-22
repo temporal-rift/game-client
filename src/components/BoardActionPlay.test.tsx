@@ -126,6 +126,92 @@ const handCard = (name: RegExp) => within(screen.getByRole('list', { name: 'Hand
 const confirmButton = () => screen.getByRole('button', { name: 'Confirm action' })
 
 describe('playing an action on the board', () => {
+  it('reserves an actor-only preview index with an independently targeted card', async () => {
+    const user = userEvent.setup()
+    const catalogEventId = uuid('catalog')
+    const initial = roundState({
+      objectiveMarkRules: { maxEras: 5, maxMarksPerEra: 1 }, actionMode: 'TWO_SLOT',
+      myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [BO],
+      myFaction: 'PROPHETS', mySpecialActions: ['FORESIGHT', 'SEAL', 'FULFILLMENT'],
+      mySpecialAvailability: [
+        { specialAction: 'FORESIGHT', isAvailableThisRound: true, foresightModes: ['RESERVE'] },
+        { specialAction: 'SEAL', isAvailableThisRound: true }, { specialAction: 'FULFILLMENT', isAvailableThisRound: false },
+      ],
+      myForesightPreview: { nextEraNumber: 2, revealedEvents: [{ catalogEventId, title: 'Future event', outcomes: [
+        { catalogOutcomeId: uuid('first'), description: 'First branch', initialProbability: 50 },
+        { catalogOutcomeId: uuid('second'), description: 'Second branch', initialProbability: 50 },
+      ] }] },
+    })
+    const { fetchMock, body } = renderBoard({ initial, respond: () => problemResponse(422, '422-03') })
+    await user.click(handCard(/Push/))
+    await user.click(within(screen.getByRole('list', { name: 'Harbour vote outcomes' })).getByRole('button', { name: /Vote passes/ }))
+    await user.click(within(screen.getByRole('list', { name: 'Faction specials' })).getByRole('button', { name: /Foresight/ }))
+    expect(screen.getByText(/Round 1 can write a current outcome/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'RESERVE' }))
+    const commit = screen.getByRole('button', { name: 'Commit round plan' })
+    expect(commit).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /Second branch/ }))
+    expect(commit).toBeEnabled()
+    await user.click(commit)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(body()).toEqual({ planId: expect.any(String), card: { cardInstanceId: PUSH, targetEventId: HARBOUR, targetOutcomeId: PASSES }, special: { specialAction: 'FORESIGHT', foresightMode: 'RESERVE', reservation: { catalogEventId, outcomeIndex: 1 } } })
+  })
+
+  it('recovers the exact reserved preview event when multiple events share an outcome index', () => {
+    const first = uuid('catalog-first')
+    const second = uuid('catalog-second')
+    const initial = roundState({ objectiveMarkRules: { maxEras: 5, maxMarksPerEra: 1 }, actionMode: 'TWO_SLOT',
+      myFaction: 'PROPHETS', readyPlayerIds: [ME],
+      myRoundPlan: { cardAvailable: false, specialAvailable: false, planId: uuid('locked'), special: { specialAction: 'FORESIGHT', foresightMode: 'RESERVE', reservation: { catalogEventId: second, outcomeIndex: 0 } } },
+      myForesightPreview: { nextEraNumber: 2, revealedEvents: [
+        { catalogEventId: first, title: 'First future', outcomes: [{ catalogOutcomeId: uuid('first-branch'), description: 'First outcome', initialProbability: 50 }] },
+        { catalogEventId: second, title: 'Second future', outcomes: [{ catalogOutcomeId: uuid('second-branch'), description: 'Second outcome', initialProbability: 50 }] },
+      ] },
+    })
+    renderBoard({ initial })
+    const targets = screen.getByRole('list', { name: 'Faction targets' })
+    expect(targets).toHaveTextContent('Reserved · Second future · Second outcome')
+    expect(targets).not.toHaveTextContent('First future')
+  })
+
+  it('rejects Annihilate with Stall while keeping the selected ordinary card', async () => {
+    const user = userEvent.setup()
+    const stall = uuid('stall')
+    const initial = roundState({ objectiveMarkRules: { maxEras: 5, maxMarksPerEra: 1 }, actionMode: 'TWO_SLOT',
+      myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [BO],
+      myHand: [{ cardInstanceId: stall, cardType: 'STALL', grade: 'I', isPlayableThisRound: true }],
+    })
+    const { fetchMock } = renderBoard({ initial })
+    await user.click(handCard(/Stall/))
+    await user.click(within(screen.getByRole('list', { name: 'Harbour vote outcomes' })).getByRole('button', { name: /Vote passes/ }))
+    await user.click(within(screen.getByRole('list', { name: 'Faction specials' })).getByRole('button', { name: /Annihilate/ }))
+    await user.click(within(screen.getByRole('list', { name: 'Reactor ignition outcomes' })).getByRole('button', { name: /Ignition succeeds/ }))
+    await user.click(screen.getByRole('button', { name: 'Commit round plan' }))
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(screen.getByText(/Annihilate cannot be combined with Stall/)).toBeVisible()
+    expect(handCard(/Stall/)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('disables tied opening leaders for an objective Rewrite', async () => {
+    const user = userEvent.setup()
+    const initial = roundState({ objectiveMarkRules: { maxEras: 5, maxMarksPerEra: 1 }, actionMode: 'TWO_SLOT',
+      myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [BO],
+      myFaction: 'REVISIONISTS', mySpecialActions: ['REWRITE', 'MIMIC', 'OBSCURE'],
+      mySpecialAvailability: [{ specialAction: 'REWRITE', isAvailableThisRound: true }, { specialAction: 'MIMIC', isAvailableThisRound: false }, { specialAction: 'OBSCURE', isAvailableThisRound: false }],
+      activeEvents: [{ eventId: REACTOR, title: 'Reactor ignition', carryOverState: 'FRESH', outcomes: [
+        { outcomeId: SUCCEEDS, description: 'First leader', initialProbability: 50, openingWeight: 42, openingEligible: true },
+        { outcomeId: FAILS, description: 'Second leader', initialProbability: 30, openingWeight: 42, openingEligible: true },
+        { outcomeId: PASSES, description: 'Underdog', initialProbability: 20, openingWeight: 16, openingEligible: true },
+      ] }],
+    })
+    renderBoard({ initial })
+    await user.click(within(screen.getByRole('list', { name: 'Faction specials' })).getByRole('button', { name: /Rewrite/ }))
+    const outcomes = within(screen.getByRole('list', { name: 'Reactor ignition outcomes' }))
+    expect(outcomes.getByRole('button', { name: /First leader/ })).toBeDisabled()
+    expect(outcomes.getByRole('button', { name: /Second leader/ })).toBeDisabled()
+    await user.click(outcomes.getByRole('button', { name: /Underdog/ }))
+    expect(screen.getByRole('button', { name: 'Commit round plan' })).toBeEnabled()
+  })
   it('commits a Weaver special and independently targeted card together', async () => {
     const user = userEvent.setup()
     const initial = roundState({ actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [BO], myFaction: 'WEAVERS', mySpecialActions: ['THREAD', 'TAPESTRY', 'REWEAVE'], mySpecialAvailability: [{ specialAction: 'REWEAVE', isAvailableThisRound: true }, { specialAction: 'THREAD', isAvailableThisRound: false }, { specialAction: 'TAPESTRY', isAvailableThisRound: false }] })

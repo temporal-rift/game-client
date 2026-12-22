@@ -16,7 +16,108 @@ export type HandCard = {
     isPlayableThisRound: boolean;
 };
 
+export type EventTheme = EventThemeEventTheme;
+
+export type ForesightMode = ForesightModeForesightMode;
+
+/**
+ * Private preview coordinate present only for RESERVE.
+ */
+export type ForesightReservation = {
+    catalogEventId: string;
+    outcomeIndex: number;
+};
+
+/**
+ * Selects objective mode for the entire game. Omission preserves legacy victory rules.
+ */
+export type ObjectiveMarkRules = {
+    maxEras: number;
+    maxMarksPerEra: number;
+};
+
+/**
+ * Only playerId may see this reservation. Both instance IDs are present exactly for ACTIVATED. Retries preserve the binding to the same fresh reveal.
+ */
+export type ForesightReservationState = {
+    gameId: string;
+    eraNumber: number;
+    playerId: string;
+    reservedEra: number;
+    catalogEventId: string;
+    outcomeIndex: number;
+    status: 'RESERVED' | 'ACTIVATED' | 'EXPIRED';
+    boundEventId?: string;
+    boundOutcomeId?: string;
+};
+
+/**
+ * Public only once the Weaver has established a link. Omit pendingLink when none is pending.
+ */
+export type WeaverConnection = {
+    gameId: string;
+    eraNumber: number;
+    playerId: string;
+    /**
+     * All confirmations in order, including earlier lineages.
+     */
+    confirmedHistory: Array<ConfirmedConnection>;
+    /**
+     * Current lineage in confirmation order.
+     */
+    activeLinks: Array<ConfirmedConnection>;
+    /**
+     * Empty before the first confirmation, otherwise both successors of the active anchor.
+     */
+    successorThemes: Array<EventThemeEventTheme>;
+    /**
+     * Eligible matches frozen at opening, unchanged by later denial or movement.
+     */
+    openingMatchingEventIds: Array<string>;
+    pendingLink?: OutcomeTarget;
+};
+
+export type ConfirmedConnection = {
+    eventId: string;
+    outcomeId: string;
+    eraNumber: number;
+};
+
+export type OutcomeTarget = {
+    eventId: string;
+    outcomeId: string;
+};
+
+/**
+ * Visible only to playerId. QUALIFIED means qualified is true and requires OUTCOME_APPLIED for this event in the same era. All other reasons require false.
+ */
+export type EraObjectiveEvaluation = {
+    eraNumber: number;
+    playerId: string;
+    eventId: string;
+    targetOutcomeId?: string;
+    qualified: boolean;
+    reason: 'QUALIFIED' | 'CANCELLED' | 'TARGET_REMOVED' | 'NOT_CLEAN' | 'NOT_SOLE_LEADER' | 'NOT_LEADING' | 'NOT_CAUSAL' | 'REFERENCE_REMOVED' | 'NO_CONTRIBUTION' | 'INSUFFICIENT_GAIN' | 'RESTART_INELIGIBLE' | 'INFEASIBLE' | 'BLOCKED' | 'NO_VALID_COMPARISON';
+};
+
+/**
+ * Public seat result. Replace the cumulative total on delivery. Never add the delta on retry.
+ */
+export type ObjectiveMark = {
+    playerId: string;
+    delta: number;
+    total: number;
+};
+
 export type EventOutcome = {
+    /**
+     * Public weight after restoration and automatic re-erasure, fixed before Momentum.
+     */
+    openingWeight?: number;
+    /**
+     * Eligibility at the same opening, including false for an erased outcome.
+     */
+    openingEligible?: boolean;
     outcomeId: string;
     description: string;
     /**
@@ -26,6 +127,11 @@ export type EventOutcome = {
 };
 
 export type ActiveEvent = {
+    theme?: EventThemeEventTheme;
+    successorThemes?: [
+        EventThemeEventTheme,
+        EventThemeEventTheme
+    ];
     eventId: string;
     title: string;
     carryOverState: 'FRESH' | 'CASCADED' | 'STALLED';
@@ -33,6 +139,7 @@ export type ActiveEvent = {
 };
 
 export type PlayerInGame = {
+    objectiveMarks?: number;
     playerId: string;
     /**
      * The player's name from the game's starting roster.
@@ -178,6 +285,11 @@ export type PublicBandEvent = {
 };
 
 export type PublicDeclaration = {
+    openingWeight?: number;
+    /**
+     * Opening weight plus the required campaign gain. A threshold above the ceiling is unreachable.
+     */
+    qualifyingWeight?: number;
     playerId: string;
     mode: 'RALLY' | 'MOMENTUM';
     targetEventId: string;
@@ -293,6 +405,10 @@ export type SpecialBudget = {
  * The caller's own availability of one faction special for the current action round.
  */
 export type SpecialActionAvailability = {
+    /**
+     * Modes available to the caller for Foresight in objective mode, empty when none.
+     */
+    foresightModes?: Array<ForesightModeForesightMode>;
     specialAction: EnumsSpecialAction;
     /**
      * Whether the special can be used in the current action round. Advisory only; submitAction remains authoritative.
@@ -340,6 +456,7 @@ export type GameWinner = {
 };
 
 export type FinalScore = {
+    objectiveMarks?: number;
     playerId: string;
     score: number;
     /**
@@ -388,6 +505,8 @@ export type ActorRoundPlanCard = {
 };
 
 export type ActorRoundPlanSpecial = {
+    foresightMode?: ForesightModeForesightMode;
+    reservation?: ForesightReservation;
     specialAction: EnumsSpecialAction;
     targetEventId?: string;
     targetOutcomeId?: string;
@@ -405,7 +524,22 @@ export type RoundSlotTarget = {
     slot: 'CARD' | 'SPECIAL';
 };
 
+/**
+ * In objective mode include each objective field when its source exists. Known empty private lists are empty arrays. Use banked totals independently of legacy scores, placement and objective progress.
+ */
 export type PlayerGameStateResponse = {
+    objectiveMarkRules?: ObjectiveMarkRules;
+    myObjectiveMarks?: number;
+    /**
+     * Only the caller's evaluations by era, even after the game ends.
+     */
+    myObjectiveEvaluations?: Array<EraObjectiveEvaluation>;
+    myForesightReservation?: ForesightReservationState;
+    /**
+     * Present only for the caller's active writing. Omit on loss.
+     */
+    myWriting?: OutcomeTarget;
+    weaverConnection?: WeaverConnection;
     gameId: string;
     eraNumber: number;
     /**
@@ -648,6 +782,10 @@ export type CascadedEvent = {
 };
 
 export type GameHistoryEra = {
+    /**
+     * One row per original seat in seat order, including abandoned seats.
+     */
+    objectiveMarks?: Array<ObjectiveMark>;
     eraNumber: number;
     /**
      * Resolved outcomes in the corresponding EventsDrawn reveal order.
@@ -717,6 +855,10 @@ export type EnumsSpecialActionUnavailableReason = 'JAMMED' | 'DECLARATION_WINDOW
 
 export type EnumsWinCondition = 'SCORE_THRESHOLD' | 'FACTION_OBJECTIVE';
 
+export type EventThemeEventTheme = 'POLITICS' | 'CONFLICT' | 'INFRASTRUCTURE' | 'KNOWLEDGE' | 'ANOMALY' | 'SURVIVAL';
+
+export type ForesightModeForesightMode = 'WRITE_AND_PREVIEW' | 'WRITE' | 'PREVIEW_ONLY' | 'RESERVE';
+
 /**
  * An exact, non-negative number of era-placement match points, written as a fraction in lowest terms. The denominator divides 60, because at most five seats share integer awards. Equal values have equal fields, so a tie is exact. Compare two values by cross-multiplication and never round them.
  */
@@ -774,10 +916,10 @@ export type GetGameStateResponses = {
      * only the caller's earned and private state. `revision`/`lastUpdatedAt` are freshness markers for polling
      * one game and never promise global or cross-topic event order. After reload or a failed submission the
      * client SHALL refresh this view and retry at most once against the fresh era/round/deadline coordinates.
-     * Only entitled fields are serialized: exact live probabilities appear solely in the caller's own
-     * `myRevealedIntel`, carry-forward weights never appear, and private score reasons beyond the published
-     * history shape are omitted. Each outcome's `initialProbability` is the card's printed starting weight,
-     * public card data rather than live state.
+     * Each outcome's `initialProbability` is its printed starting weight. In objective mode,
+     * `openingWeight` and `openingEligible` publish the fixed era opening for fresh and carried events.
+     * Later exact weights appear only in the caller's own `myRevealedIntel`. Private score reasons
+     * beyond the published history shape are omitted.
      *
      */
     200: PlayerGameStateResponse;

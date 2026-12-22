@@ -78,9 +78,9 @@ export function FactionIntelPanel({ faction, illustrationSkin = 'board', action 
         )}
         <p className="faction-name">{faction.factionName ?? 'No faction assigned yet'}</p>
         <div className="faction-score">
-          <span>Your score</span>
+          <span>{faction.objectiveMode ? 'Your marks' : 'Your score'}</span>
           <p>
-            <strong>{faction.score}</strong>
+            <strong>{faction.objectiveMode ? faction.objectiveMarks ?? '–' : faction.score}</strong>
             {faction.winScoreThreshold !== null && <span>/ {faction.winScoreThreshold} to win</span>}
           </p>
           {faction.usesEraPlacement && <span>Most match points after the final era wins. Ties share the win.</span>}

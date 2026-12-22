@@ -280,6 +280,10 @@ export function useActionSubmission(options: UseActionSubmissionOptions): Action
     if (view.twoSlot) {
       if (otherDraft.kind !== 'none' && !actionSelectionFor(view, otherDraft).isComplete) return
       const slots = planSlots(drafts)
+      if (view.objectiveMode && slots.special?.specialAction === 'ANNIHILATE' && view.hand.some(card => card.cardInstanceId === slots.card?.cardInstanceId && card.cardType === 'STALL')) {
+        setRejection({ message: 'Faction slot: Annihilate cannot be combined with Stall.', code: null })
+        return
+      }
       const key = JSON.stringify([gameId, eraNumber, roundNumber, slots])
       if (retryPlan.current?.key !== key) retryPlan.current = { key, request: { planId: crypto.randomUUID(), ...slots } }
       request = retryPlan.current.request

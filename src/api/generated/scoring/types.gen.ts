@@ -6,7 +6,28 @@ export type ClientOptions = {
 
 export type Faction = 'ERASERS' | 'PROPHETS' | 'REVISIONISTS' | 'WEAVERS' | 'ACTIVISTS';
 
+/**
+ * Public seat result. Replace the cumulative total on delivery. Never add the delta on retry.
+ */
+export type ObjectiveMark = {
+    playerId: string;
+    delta: number;
+    total: number;
+};
+
+export type EraObjectiveMarks = {
+    eraNumber: number;
+    /**
+     * One row per original seat in seat order, including abandoned seats.
+     */
+    marks: Array<ObjectiveMark>;
+};
+
 export type PlayerScore = {
+    /**
+     * Public banked total in objective mode, independent of score and placement.
+     */
+    objectiveMarks?: number;
     playerId: string;
     playerName: string;
     score: number;
@@ -64,6 +85,10 @@ export type EraStanding = {
 };
 
 export type ScoresHistoryResponse = {
+    /**
+     * Public snapshots in era order, one per banked era in objective mode.
+     */
+    objectiveMarkHistory?: Array<EraObjectiveMarks>;
     gameId: string;
     history: Array<EraHistory>;
 };

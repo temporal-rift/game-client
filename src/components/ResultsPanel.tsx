@@ -34,7 +34,7 @@ function WinnerList({ view, ownPlayerId }: { readonly view: Extract<ResultsView,
         <li key={winner.playerId}>
           <strong>{displayName(winner.playerId, winner.playerName, ownPlayerId)}</strong>
           {winner.faction ? <span> · {winner.faction}</span> : <span> · faction withheld</span>}
-          <span> · {winner.score} points</span>
+          <span> · {winner.objectiveMode ? `${winner.objectiveMarks ?? '–'} marks` : `${winner.score} points`}</span>
           {winner.matchPoints && <span> · {formatMatchPoints(winner.matchPoints)} match points</span>}
           {winTypeLabel(winner.winType) && <span> · {winTypeLabel(winner.winType)}</span>}
         </li>
@@ -79,14 +79,14 @@ export function ResultsPanel({ view, ownPlayerId, error, isRefreshing, onRefresh
       <p>
         <strong>{endReasonLabel(view.endReason)}</strong>
       </p>
-      <h3>Winners</h3>
+      <h3>{view.winners.length > 1 ? 'Shared winners' : 'Winners'}</h3>
       <WinnerList view={view} ownPlayerId={ownPlayerId} />
       <h3>Final scores</h3>
       <ol className="board-final-scores" aria-label="Final scores">
         {view.scores.map((entry) => (
           <li key={entry.playerId} className={entry.isWinner ? 'is-winner' : undefined}>
             <span>{displayName(entry.playerId, entry.playerName, ownPlayerId)}</span>
-            <span> · {entry.score} points</span>
+            <span> · {entry.objectiveMode ? `${entry.objectiveMarks ?? '–'} marks` : `${entry.score} points`}</span>
             {entry.matchPoints && <span> · {formatMatchPoints(entry.matchPoints)} match points</span>}
             {entry.isWinner && <span> · winner</span>}
             <span> · {factionLabel(entry.faction, view.isRevealed)}</span>
@@ -94,7 +94,7 @@ export function ResultsPanel({ view, ownPlayerId, error, isRefreshing, onRefresh
         ))}
       </ol>
       {!view.isRevealed && <p>Factions remain hidden until the recorded reveal boundary permits the final reveal.</p>}
-      <h3>Score explanations</h3>
+      {!view.scores.some(entry => entry.objectiveMode) && <><h3>Score explanations</h3>
       {view.explanations.length === 0 ? (
         <p>No score explanations were published for this game.</p>
       ) : (
@@ -116,7 +116,7 @@ export function ResultsPanel({ view, ownPlayerId, error, isRefreshing, onRefresh
             </li>
           ))}
         </ul>
-      )}
+      )}</>}
       <button type="button" aria-label="Refresh results" onClick={onRefresh} disabled={isRefreshing}>
         {isRefreshing ? 'Refreshing…' : 'Refresh results'}
       </button>

@@ -18,6 +18,7 @@ import {
   submitRoundPlan as submitRoundPlanCall,
   type SubmitRoundPlanRequest,
   type RoundSlotTarget,
+  type RoundPlanSpecial,
   submitParadoxResolutionCard as submitParadoxResolutionCall,
   type ActivistDeclarationRequest,
   type ActivistDeclarationResponse,
@@ -88,7 +89,7 @@ export function isFaction(value: string | null | undefined): value is Faction {
  * card/special's target mode are populated by the caller.
  */
 export type ActionCoordinates = Omit<CardActionRequest, 'actionType' | 'cardInstanceId'> &
-  Omit<SpecialActionRequest, 'actionType' | 'specialAction'> & { nullifyTargets?: RoundSlotTarget[] }
+  Omit<SpecialActionRequest, 'actionType' | 'specialAction'> & { nullifyTargets?: RoundSlotTarget[] } & Pick<RoundPlanSpecial, 'foresightMode' | 'reservation'>
 
 export type { SubmitRoundPlanRequest, RoundSlotTarget }
 

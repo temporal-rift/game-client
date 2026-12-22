@@ -47,12 +47,12 @@ function toggled(current: readonly string[], id: string, limit: number): string[
 /** In outcome modes picking an event focuses it and clears its outcomes; in list mode it toggles membership. */
 export function pickEvent(mode: TargetMode, coordinates: ActionCoordinates, eventId: string, listSize: number): ActionCoordinates {
   if (mode === 'EVENT_LIST') return { targetEventIds: toggled(coordinates.targetEventIds ?? [], eventId, listSize) }
-  return { targetEventId: eventId }
+  return { targetEventId: eventId, ...(coordinates.foresightMode && { foresightMode: coordinates.foresightMode }) }
 }
 
 /** A pair starts with its source; an outcome on another event restarts the pair there. */
 export function pickOutcome(mode: TargetMode, coordinates: ActionCoordinates, eventId: string, outcomeId: string): ActionCoordinates {
-  if (mode === 'EVENT_OUTCOME') return { targetEventId: eventId, targetOutcomeId: outcomeId }
+  if (mode === 'EVENT_OUTCOME') return { targetEventId: eventId, targetOutcomeId: outcomeId, ...(coordinates.foresightMode && { foresightMode: coordinates.foresightMode }) }
   if (outcomeRole(mode, coordinates, eventId) === 'target') {
     return outcomeId === coordinates.sourceOutcomeId ? coordinates : { ...coordinates, targetOutcomeId: outcomeId }
   }
@@ -125,6 +125,15 @@ export function targetPrompt(mode: TargetMode, coordinates: ActionCoordinates, l
 interface TargetNames {
   readonly events: readonly ActiveEventOption[]
   readonly opponents: readonly OpponentOption[]
+  readonly preview?: Exclude<OpenActionRoundView['preview'], undefined>
+}
+
+export function describeReservation(reservation: NonNullable<ActionCoordinates['reservation']>, preview?: Exclude<OpenActionRoundView['preview'], undefined>): string {
+  const event = preview?.revealedEvents.find(entry => entry.catalogEventId === reservation.catalogEventId)
+  const outcome = event?.outcomes[reservation.outcomeIndex]
+  const title = event?.title ?? `Catalog event ${reservation.catalogEventId}`
+  const branch = outcome?.description ?? `Outcome index ${reservation.outcomeIndex}`
+  return `${title} · ${branch}`
 }
 
 function describePlayerTargets(coordinates: ActionCoordinates, playerName: (playerId: string) => string): string[] {
@@ -139,7 +148,7 @@ function describePlayerTargets(coordinates: ActionCoordinates, playerName: (play
 }
 
 /** One line per chosen target, by event title, outcome description, player name or disguise. */
-export function describeTargets(coordinates: ActionCoordinates, { events, opponents }: TargetNames): readonly string[] {
+export function describeTargets(coordinates: ActionCoordinates, { events, opponents, preview }: TargetNames): readonly string[] {
   const eventById = new Map(events.map((event) => [event.eventId, event]))
   const playerName = (playerId: string) => opponents.find((opponent) => opponent.playerId === playerId)?.playerName ?? 'Unknown player'
   const eventTitle = (eventId: string) => eventById.get(eventId)?.title ?? 'Unknown event'
@@ -147,6 +156,8 @@ export function describeTargets(coordinates: ActionCoordinates, { events, oppone
     eventById.get(eventId ?? '')?.outcomes.find((outcome) => outcome.outcomeId === outcomeId)?.description ?? 'Unknown outcome'
 
   const lines: string[] = []
+  if (coordinates.foresightMode) lines.push(coordinates.foresightMode.replaceAll('_', ' '))
+  if (coordinates.reservation) lines.push(`Reserved · ${describeReservation(coordinates.reservation, preview)}`)
   const { targetEventId, sourceOutcomeId, targetOutcomeId } = coordinates
   if (targetEventId) {
     lines.push(`Event: ${eventTitle(targetEventId)}`)
@@ -207,12 +218,19 @@ export function actionSelectionFor(view: OpenActionRoundView, draft: ActionDraft
     case 'special': {
       const special = view.specials.find((entry) => entry.specialAction === draft.specialAction)
       if (!special?.available) return none
+      const mode = draft.coordinates.foresightMode
+      const forecast = view.objectiveMode && special.specialAction === 'FORESIGHT'
+      const targetMode = forecast && (mode === 'PREVIEW_ONLY' || mode === 'RESERVE' || !mode) ? 'NONE' : special.targetMode
+      const validForecast = !forecast || Boolean(mode && special.foresightModes?.includes(mode) && (mode !== 'RESERVE' || view.preview?.revealedEvents.some(event => event.catalogEventId === draft.coordinates.reservation?.catalogEventId && event.outcomes.some((_, index) => index === draft.coordinates.reservation?.outcomeIndex))))
+      const event = view.activeEvents.find(entry => entry.eventId === draft.coordinates.targetEventId)
+      const outcome = event?.outcomes.find(entry => entry.outcomeId === draft.coordinates.targetOutcomeId)
+      const validRewrite = !view.objectiveMode || special.specialAction !== 'REWRITE' || Boolean(outcome?.openingEligible && outcome.openingWeight !== undefined && event?.outcomes.some(entry => entry.openingEligible && (entry.openingWeight ?? 0) > outcome.openingWeight!))
       return {
         choice: { kind: 'special', special },
-        targetMode: special.targetMode,
+        targetMode,
         listSize: 0,
         coordinates: draft.coordinates,
-        isComplete: coordinatesComplete(special.targetMode, draft.coordinates, 0),
+        isComplete: validForecast && validRewrite && coordinatesComplete(targetMode, draft.coordinates, 0),
       }
     }
   }

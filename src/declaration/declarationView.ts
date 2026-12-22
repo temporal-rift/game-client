@@ -28,12 +28,14 @@ export type DeclarationView =
   | { readonly kind: 'unavailable'; readonly reason: string }
   | {
       readonly kind: 'submitted'
+      readonly objectiveMode?: boolean
       readonly twoSlot?: boolean
       readonly eraNumber: number
       readonly deadline: string | null
     }
   | {
       readonly kind: 'open'
+      readonly objectiveMode?: boolean
       readonly twoSlot?: boolean
       readonly gameId: string
       readonly eraNumber: number
@@ -70,6 +72,7 @@ export function selectDeclarationView(state: GameStateView | null): DeclarationV
   }
   return {
     kind: 'open',
+    ...(state.objectiveMarkRules && { objectiveMode: true }),
     ...(state.actionMode === 'TWO_SLOT' ? { twoSlot: true } : {}),
     gameId: state.gameId,
     eraNumber: state.eraNumber,

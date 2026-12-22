@@ -1,4 +1,22 @@
-import type { CardType, Faction } from '../api/action'
+import type { CardType, Faction, SpecialAction } from '../api/action'
+
+export const OBJECTIVE_SPECIAL_RULES: Readonly<Record<SpecialAction, string>> = {
+  ANNIHILATE: 'Round 2 only. Remove an eligible outcome, subject to protection and weight bounds. Removing the sole positive leader before erasure can earn a mark after clean settlement. Cannot share a plan with Stall.',
+  CORRUPT: 'In an offered round, target an opponent’s card slot to invert its eligible effective probability shift.',
+  CASCADE: 'Before Era 5, select an already-erased outcome to carry its erasure forward. Automatic re-erasure earns no new mark.',
+  FORESIGHT: 'Round 1 can write a current outcome, preview the next era, or do both when offered. Round 2 can write if unused or reserve a previewed outcome instead of defending. Era 5 permits writing only.',
+  SEAL: 'Select an outcome to lock its weight through era end, within the reported budget. Legal hard removal can still erase it.',
+  FULFILLMENT: 'Rounds 1–2. Select the event of your active writing to arm its once-per-era defense. The first downward crossing below High in the final shifts can restore the minimum High weight if feasible.',
+  REWRITE: 'Rounds 1–2. Lock a private eligible opening underdog. For a mark, your own effective inward contribution must be necessary to reverse the opening leaders at clean settlement.',
+  MIMIC: 'When offered, choose an outcome to receive the strongest eligible effective direct inward transfer copied at base grade magnitude. A real copied contribution can qualify for Rewrite.',
+  OBSCURE: 'Rounds 1–2. Protect your information against Trace and Intercept in the following round. No separate objective mark.',
+  THREAD: 'Rounds 1–2. Anchor a live outcome. The first accepted matching successor Thread adds configured inward influence; first anchors and nonmatching restarts do not receive that bonus.',
+  TAPESTRY: 'When offered with at least two active confirmed links and a pending anchor, protect that anchor against the first otherwise-feasible erasure this era.',
+  REWEAVE: 'Rounds 1–2. Move your pending anchor to a different live outcome. The new link receives no extra Thread shift, and ordinary card targets stay fixed.',
+  RALLY: 'Public declaration before Round 1. Boost eligible allied inward transfers in Round 1; your ordinary card stays independent. A mark requires your own effective inward card and the qualifying net gain.',
+  EXPOSE: 'Round 2. Reveal an eligible opponent’s Round 1 shifting signature. Expose earns no separate mark.',
+  MOMENTUM: 'Public declaration before Round 1 when your prior mark qualifies. Boost the opening target; your own ordinary inward contribution is still required for a mark.',
+}
 
 interface CardReference {
   readonly timing: string

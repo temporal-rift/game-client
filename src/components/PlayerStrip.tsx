@@ -38,8 +38,8 @@ function PlayerContent({ player, note }: { readonly player: BoardPlayer; readonl
         {player.roundReady !== undefined && <small>{player.roundReady ? 'Committed' : 'Choosing'}</small>}
       </span>
       <span className={player.matchPoints ? 'player-score has-match-points' : 'player-score'}>
-        <strong>{player.score}</strong>
-        <small>Points</small>
+        <strong>{player.objectiveMode ? player.objectiveMarks ?? '–' : player.score}</strong>
+        <small>{player.objectiveMode ? 'Marks' : 'Points'}</small>
         {player.matchPoints && (
           <small className="player-match-points">{formatMatchPoints(player.matchPoints)} match points · Place {player.place}</small>
         )}

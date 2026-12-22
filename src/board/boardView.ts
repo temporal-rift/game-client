@@ -36,6 +36,8 @@ export interface BoardPlayer {
   readonly playerId: string
   readonly roundReady?: boolean
   readonly name: string
+  readonly objectiveMarks?: number
+  readonly objectiveMode?: boolean
   readonly score: number
   readonly matchPoints?: MatchPoints
   readonly place?: number
@@ -56,6 +58,8 @@ export interface BoardSpecial {
 export interface BoardFaction {
   readonly faction: Faction | null
   readonly factionName: string | null
+  readonly objectiveMarks?: number
+  readonly objectiveMode?: boolean
   readonly score: number
   readonly winScoreThreshold: number | null
   readonly usesEraPlacement: boolean
@@ -64,6 +68,10 @@ export interface BoardFaction {
 }
 
 export interface BoardOutcome {
+  readonly openingWeight?: number
+  readonly openingEligible?: boolean
+  readonly openingRank?: number
+  readonly printedWeight?: number
   readonly outcomeId: string
   readonly description: string
   readonly band: ProbabilityBand
@@ -72,6 +80,8 @@ export interface BoardOutcome {
 }
 
 export interface BoardEvent {
+  readonly theme?: NonNullable<ActiveEvent['theme']>
+  readonly successorThemes?: NonNullable<ActiveEvent['successorThemes']>
   readonly eventId: string
   readonly title: string
   readonly carryOverState: ActiveEvent['carryOverState']
@@ -100,6 +110,7 @@ export interface BoardHandCard {
 
 export interface BoardView {
   readonly gameId: string
+  readonly objective?: Pick<GameStateView, 'objectiveMarkRules' | 'myObjectiveEvaluations' | 'myForesightReservation' | 'myForesightPreview' | 'myWriting' | 'weaverConnection'>
   readonly header: BoardHeader
   readonly players: readonly BoardPlayer[]
   readonly faction: BoardFaction
@@ -159,8 +170,8 @@ function headerFrom(state: GameStateView): BoardHeader {
 
 function playersFrom(state: GameStateView, currentPlayerId: string | null, knowledge: ReadyKnowledge): readonly BoardPlayer[] {
   const names = playerNameLookup(state)
-  const usesEraPlacement = state.victory?.standingsFormat === 'ERA_PLACEMENT'
-  const players = state.players.map(({ playerId, score, faction, matchPoints }): BoardPlayer => {
+  const usesEraPlacement = !state.objectiveMarkRules && state.victory?.standingsFormat === 'ERA_PLACEMENT'
+  const players = state.players.map(({ playerId, score, faction, matchPoints, objectiveMarks }): BoardPlayer => {
     const isCurrentPlayer = playerId === currentPlayerId
     const visibleFaction = isCurrentPlayer ? (state.myFaction ?? faction ?? null) : (faction ?? null)
     return {
@@ -168,6 +179,7 @@ function playersFrom(state: GameStateView, currentPlayerId: string | null, knowl
       ...(state.actionMode === 'TWO_SLOT' && isActionRound(state.phase) && state.readyPlayerIds ? { roundReady: state.readyPlayerIds.includes(playerId) || (isCurrentPlayer && Boolean(state.myRoundPlan?.planId)) } : {}),
       name: nameFor(playerId, names),
       score,
+      ...(state.objectiveMarkRules && { objectiveMode: true, objectiveMarks }),
       matchPoints: usesEraPlacement ? matchPoints ?? undefined : undefined,
       isCurrentPlayer,
       factionName: visibleFaction ? factionDisplayName(visibleFaction) : null,
@@ -192,14 +204,15 @@ function playersFrom(state: GameStateView, currentPlayerId: string | null, knowl
 function factionFrom(state: GameStateView, knowledge: ReadyKnowledge): BoardFaction {
   const faction = state.myFaction ?? null
   const { victory } = state
-  const showsThreshold = !victory || (victory.standingsFormat === 'TOTAL' && victory.normalVictory)
+  const showsThreshold = !state.objectiveMarkRules && (!victory || (victory.standingsFormat === 'TOTAL' && victory.normalVictory))
   const budgets = new Map((state.mySpecialBudgets ?? []).map((budget) => [budget.specialAction, budget]))
   return {
     faction,
     factionName: faction ? factionDisplayName(faction) : null,
     score: state.myScore,
+    ...(state.objectiveMarkRules && { objectiveMode: true, objectiveMarks: state.myObjectiveMarks }),
     winScoreThreshold: showsThreshold ? (victory?.winScoreThreshold ?? null) : null,
-    usesEraPlacement: victory?.standingsFormat === 'ERA_PLACEMENT',
+    usesEraPlacement: !state.objectiveMarkRules && victory?.standingsFormat === 'ERA_PLACEMENT',
     earnedKnowledge: knowledge.revealedKnowledge,
     specials: faction
       ? (state.mySpecialActions ?? []).map((specialAction) => {
@@ -217,7 +230,7 @@ function factionFrom(state: GameStateView, knowledge: ReadyKnowledge): BoardFact
 
 function eventsFrom(state: GameStateView, knowledge: ReadyKnowledge): readonly BoardEvent[] {
   const bandsByEvent = new Map<string, PublicBandEvent>((state.publicBands ?? []).map((bands) => [bands.eventId, bands]))
-  return state.activeEvents.map(({ eventId, title, carryOverState, outcomes }) => {
+  return state.activeEvents.map(({ eventId, title, carryOverState, outcomes, theme, successorThemes }) => {
     const bands = bandsByEvent.get(eventId)
     const bandByOutcome = new Map((bands?.outcomes ?? []).map(({ outcomeId, band }) => [outcomeId, toProbabilityBand(band)]))
     const eventKnowledge = knowledge.revealedKnowledge.filter((entry) => entry.kind !== 'HAND_CARD' && entry.eventId === eventId)
@@ -225,8 +238,10 @@ function eventsFrom(state: GameStateView, knowledge: ReadyKnowledge): readonly B
       eventId,
       title,
       carryOverState,
+      ...(state.objectiveMarkRules && { theme, successorThemes }),
       bandsObservedInRound: bands?.observedInRound ?? null,
-      outcomes: outcomes.map(({ outcomeId, description }) => ({
+      outcomes: outcomes.map(({ outcomeId, description, initialProbability, openingWeight, openingEligible }) => ({
+        ...(state.objectiveMarkRules && { printedWeight: initialProbability, openingWeight, openingEligible, openingRank: openingEligible && openingWeight !== undefined ? 1 + outcomes.filter(other => other.openingEligible && (other.openingWeight ?? 0) > openingWeight).length : undefined }),
         outcomeId,
         description,
         band: bandByOutcome.get(outcomeId) ?? 'unknown',
@@ -282,6 +297,7 @@ export function toBoardView(state: GameStateView, currentPlayerId: string | null
   const knowledge = selectKnowledgeView(state)
   return {
     gameId: state.gameId,
+    ...(state.objectiveMarkRules && { objective: { objectiveMarkRules: state.objectiveMarkRules, myObjectiveEvaluations: state.myObjectiveEvaluations, myForesightReservation: state.myForesightReservation, myForesightPreview: state.myForesightPreview, myWriting: state.myWriting, weaverConnection: state.weaverConnection } }),
     header: headerFrom(state),
     players: playersFrom(state, currentPlayerId, knowledge),
     faction: factionFrom(state, knowledge),
