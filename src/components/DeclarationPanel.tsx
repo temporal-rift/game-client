@@ -46,7 +46,7 @@ function DeclarationTargets({ view, draft, hasSelectedMode, disabled, onSelectTa
                   disabled={disabled || (view.objectiveMode && outcome.openingEligible !== true)}
                   onClick={() => onSelectTarget(event.eventId, outcome.outcomeId)}
                 >
-                  {outcome.description}{view.objectiveMode && outcome.openingWeight !== undefined && ` · Opening ${outcome.openingWeight}% · Qualifying ${outcome.openingWeight + 10}%`}
+                  {outcome.description}{view.objectiveMode && outcome.openingWeight !== undefined && ` · Opening ${outcome.openingWeight}% · Qualifying gain: configured grade-I Push`}
                 </button>
               </li>
             ))}
@@ -106,7 +106,7 @@ export function DeclarationPanel({
     <section aria-label="Declaration window">
       <h2>Declaration window</h2>
       <p>Declaring is optional and public. Back one outcome you want to win this era. {view.twoSlot ? 'Confirming fixes your Round 1 faction slot. You can still play a card in Round 1.' : 'Confirming uses your Round 1 action, so you will not play a card or another special in Round 1.'}</p>
-      {view.objectiveMode ? <p>Win the declared branch cleanly, reach its qualifying opening weight plus a grade-I gain, and make your own inward card contribution. Your card remains independently targeted. Momentum eligibility is based on your prior mark.</p> : <p>Your exact outcome must win for the declaration to score. A stalled or cascaded event cannot make it succeed this era.</p>}
+      {view.objectiveMode ? <p>At clean settlement, reach the opening weight plus the configured grade-I Push gain and make your own inward card contribution. Your card remains independently targeted. Momentum eligibility is based on your prior mark.</p> : <p>Your exact outcome must win for the declaration to score. A stalled or cascaded event cannot make it succeed this era.</p>}
       <p>{deadlineLabel(secondsRemaining)}</p>
 
       <div className="declaration-steps">

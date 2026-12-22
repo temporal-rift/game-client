@@ -163,7 +163,7 @@ function headerFrom(state: GameStateView): BoardHeader {
     ...(state.actionMode === 'TWO_SLOT' ? { twoSlot: true } : {}),
     phase: isDeclarationWindowOpen(state) ? 'DECLARATION' : state.phase,
     phaseLabel: isDeclarationWindowOpen(state) ? 'Declaration window' : PHASE_LABELS[state.phase],
-    round: showsRound && roundNumber !== null ? { number: roundNumber, of: state.objectiveMarkRules ? 2 : ACTION_ROUNDS_PER_ERA } : null,
+    round: showsRound && roundNumber !== null ? { number: roundNumber, of: ACTION_ROUNDS_PER_ERA } : null,
     deadline: deadlineFor(state),
   }
 }

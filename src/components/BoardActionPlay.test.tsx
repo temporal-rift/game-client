@@ -146,6 +146,7 @@ describe('playing an action on the board', () => {
     await user.click(handCard(/Push/))
     await user.click(within(screen.getByRole('list', { name: 'Harbour vote outcomes' })).getByRole('button', { name: /Vote passes/ }))
     await user.click(within(screen.getByRole('list', { name: 'Faction specials' })).getByRole('button', { name: /Foresight/ }))
+    expect(screen.getByText(/Round 1 can write a current outcome/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'RESERVE' }))
     const commit = screen.getByRole('button', { name: 'Commit round plan' })
     expect(commit).toBeDisabled()
@@ -154,6 +155,23 @@ describe('playing an action on the board', () => {
     await user.click(commit)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(body()).toEqual({ planId: expect.any(String), card: { cardInstanceId: PUSH, targetEventId: HARBOUR, targetOutcomeId: PASSES }, special: { specialAction: 'FORESIGHT', foresightMode: 'RESERVE', reservation: { catalogEventId, outcomeIndex: 1 } } })
+  })
+
+  it('recovers the exact reserved preview event when multiple events share an outcome index', () => {
+    const first = uuid('catalog-first')
+    const second = uuid('catalog-second')
+    const initial = roundState({ objectiveMarkRules: { maxEras: 5, maxMarksPerEra: 1 }, actionMode: 'TWO_SLOT',
+      myFaction: 'PROPHETS', readyPlayerIds: [ME],
+      myRoundPlan: { cardAvailable: false, specialAvailable: false, planId: uuid('locked'), special: { specialAction: 'FORESIGHT', foresightMode: 'RESERVE', reservation: { catalogEventId: second, outcomeIndex: 0 } } },
+      myForesightPreview: { nextEraNumber: 2, revealedEvents: [
+        { catalogEventId: first, title: 'First future', outcomes: [{ catalogOutcomeId: uuid('first-branch'), description: 'First outcome', initialProbability: 50 }] },
+        { catalogEventId: second, title: 'Second future', outcomes: [{ catalogOutcomeId: uuid('second-branch'), description: 'Second outcome', initialProbability: 50 }] },
+      ] },
+    })
+    renderBoard({ initial })
+    const targets = screen.getByRole('list', { name: 'Faction targets' })
+    expect(targets).toHaveTextContent('Reserved · Second future · Second outcome')
+    expect(targets).not.toHaveTextContent('First future')
   })
 
   it('rejects Annihilate with Stall while keeping the selected ordinary card', async () => {

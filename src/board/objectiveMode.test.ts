@@ -13,11 +13,14 @@ const event: GameStateView['activeEvents'][number] = {
 const state = baseGameState({ objectiveMarkRules: rules, actionMode: 'TWO_SLOT', myRoundPlan: { cardAvailable: true, specialAvailable: true }, readyPlayerIds: [], activeEvents: [event] })
 
 describe('objective mode', () => {
+  it.each([undefined, 'SINGLE_SLOT'] as const)('waits for the two-slot route when objective action mode is %s', actionMode => {
+    expect(selectActionRoundView({ ...state, actionMode })).toEqual({ kind: 'unavailable', reason: 'Waiting for the objective round plan window.' })
+  })
   it('keeps printed, opening and public bands separate from private weights and legacy thresholds', () => {
     const view = toBoardView({ ...state, myObjectiveMarks: 3 }, null)
     expect(view.events[0].outcomes[0]).toMatchObject({ printedWeight: 50, openingWeight: 42, openingEligible: true, band: 'unknown' })
     expect(view.faction).toMatchObject({ objectiveMarks: 3, winScoreThreshold: null, usesEraPlacement: false })
-    expect(view.header.round?.of).toBe(2)
+    expect(view.header.round?.of).toBe(3)
   })
   it('accepts only a strict opening underdog for Rewrite', () => {
     const view = selectActionRoundView({ ...state, myFaction: 'REVISIONISTS', mySpecialActions: ['REWRITE'], mySpecialAvailability: [{ specialAction: 'REWRITE', isAvailableThisRound: true }, { specialAction: 'MIMIC', isAvailableThisRound: false }, { specialAction: 'OBSCURE', isAvailableThisRound: false }] })

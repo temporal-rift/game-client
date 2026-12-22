@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { GameHistoryResponse, GameStateView, MySubmission } from '../api/projection'
 import { toBoardView } from '../board/boardView'
 import { baseGameState } from '../game/gameStateFixtures'
@@ -65,6 +65,41 @@ describe('era scoring on the board', () => {
     expect(screen.queryByText('Score explanations')).toBeNull()
   })
 
+  it('fills missing final marks from public score and participant totals without changing winners', () => {
+    const state = baseGameState({ objectiveMarkRules: { maxEras: 5, maxMarksPerEra: 1 }, phase: 'GAME_ENDED',
+      players: [{ ...players[0], objectiveMarks: 2 }, players[1], { ...players[2], objectiveMarks: 1 }, { ...players[3], objectiveMarks: 0 }],
+      result: { endReason: 'TIMELINE_STABILIZED', revealBoundary: 'FACTIONS_AND_SCORES_PUBLIC', winners: [{ playerId: 'ana' }],
+        finalScores: players.map(({ playerId, score }) => ({ playerId, score })) },
+    })
+    const scoreboard = { gameId: state.gameId, eraNumber: 5, scores: [
+      { playerId: 'ana', playerName: 'Ana', score: 0, objectiveMarks: 3 },
+      { playerId: 'bo', playerName: 'Bo', score: 0, objectiveMarks: 0 },
+      { playerId: 'cy', playerName: 'Cy', score: 0, objectiveMarks: 0 },
+    ] }
+    const view = selectResultsView(state, scoreboard, null, 'ana')
+    expect(view).toMatchObject({ kind: 'complete', winners: [{ playerId: 'ana', objectiveMarks: 3 }], scores: [
+      { playerId: 'ana', objectiveMarks: 3 }, { playerId: 'bo', objectiveMarks: 0 }, { playerId: 'cy', objectiveMarks: 1 }, { playerId: 'dee', objectiveMarks: 0 },
+    ] })
+  })
+
+  it('recovers confirmed links from history and binding from the active event when a preview has expired', () => {
+    const target = { eventId: 'active', outcomeId: 'bound' }
+    const link = { eventId: 'previous', outcomeId: 'winner', eraNumber: 1 }
+    const state = baseGameState({ objectiveMarkRules: { maxEras: 5, maxMarksPerEra: 1 },
+      activeEvents: [{ eventId: 'active', title: 'Revealed', carryOverState: 'FRESH', outcomes: [{ outcomeId: 'bound', description: 'Bound branch', initialProbability: 50 }] }],
+      myForesightReservation: { gameId: 'game-1', eraNumber: 2, playerId: 'ana', reservedEra: 2, catalogEventId: 'catalog-identity', outcomeIndex: 1, status: 'ACTIVATED', boundEventId: target.eventId, boundOutcomeId: target.outcomeId },
+      weaverConnection: { gameId: 'game-1', eraNumber: 2, playerId: 'bo', activeLinks: [link], confirmedHistory: [link], successorThemes: ['CONFLICT', 'KNOWLEDGE'], openingMatchingEventIds: [] },
+    })
+    const history: GameHistoryResponse = { gameId: 'game-1', eras: [{ eraNumber: 1, outcomes: [{ eventId: 'previous', title: 'Previous event', winningOutcomeId: 'winner', winningOutcomeDescription: 'Confirmed branch' }], paradoxesCascaded: 0, myHand: [] }] }
+    const retry = vi.fn()
+    render(<AppShell view={toBoardView(state, 'ana')} status={{ kind: 'ready' }} onRetry={() => undefined} eraHistory={history} onRetryEraHistory={retry} />)
+    const standings = within(screen.getByRole('region', { name: 'Objective marks' }))
+    expect(standings.getAllByText('Era 1 · Previous event · Confirmed branch')).toHaveLength(2)
+    expect(standings.getByText(/Catalog event catalog-identity · Outcome index 1 · ACTIVATED · Bound to Revealed · Bound branch/)).toBeVisible()
+    fireEvent.click(standings.getByRole('button', { name: 'Retry' }))
+    expect(retry).toHaveBeenCalledOnce()
+  })
+
   it('distinguishes opening weights, public connections and private forecast facts', () => {
     const objectiveMarkRules = { maxEras: 5, maxMarksPerEra: 1 }
     const target = { eventId: 'event', outcomeId: 'a' }
@@ -75,7 +110,8 @@ describe('era scoring on the board', () => {
         { outcomeId: 'a', description: 'Success', initialProbability: 50, openingWeight: 65, openingEligible: true },
         { outcomeId: 'b', description: 'Erased', initialProbability: 30, openingWeight: 0, openingEligible: false },
       ],
-    }], myForesightPreview: { nextEraNumber: 3, revealedEvents: [{ catalogEventId: 'future', title: 'Future reactor', outcomes: [{ catalogOutcomeId: 'out', description: 'Preview branch', initialProbability: 40 }] }] },
+    }], declarations: [{ playerId: 'bo', mode: 'RALLY', eraNumber: 2, targetEventId: 'event', targetOutcomeId: 'a', openingWeight: 65, qualifyingWeight: 72 }],
+      myForesightPreview: { nextEraNumber: 3, revealedEvents: [{ catalogEventId: 'future', title: 'Future reactor', outcomes: [{ catalogOutcomeId: 'out', description: 'Preview branch', initialProbability: 40 }] }] },
       myForesightReservation: { gameId: 'game-1', eraNumber: 2, playerId: 'ana', reservedEra: 3, catalogEventId: 'future', outcomeIndex: 0, status: 'RESERVED' },
       myWriting: target,
       myObjectiveEvaluations: [{ eraNumber: 1, playerId: 'ana', eventId: 'event', qualified: false, reason: 'NO_CONTRIBUTION' }],
@@ -84,14 +120,15 @@ describe('era scoring on the board', () => {
     expect(screen.getByText('Printed 50%')).toBeVisible()
     expect(screen.getByText('Opening 65% · Eligible · Opening rank 1')).toBeVisible()
     expect(screen.getByText('Opening 0% · Ineligible')).toBeVisible()
+    expect(screen.getAllByText('Opening 65% · Qualifying 72%')).toHaveLength(2)
     expect(screen.getByText('POLITICS · Successors CONFLICT, KNOWLEDGE')).toBeVisible()
     const standings = within(screen.getByRole('region', { name: 'Objective marks' }))
-    expect(standings.getByText('Private reservation · Era 3 · Outcome index 0 · RESERVED')).toBeVisible()
+    expect(standings.getByText('Private reservation · Era 3 · Future reactor · Preview branch · RESERVED')).toBeVisible()
     expect(standings.getByText('Private active writing · Reactor · Success')).toBeVisible()
     expect(standings.getByText('Your era 1 result · no contribution')).toBeVisible()
     fireEvent.click(standings.getByText('Private preview · Era 3'))
     expect(standings.getByText('Preview branch · Printed 40%')).toBeVisible()
-    expect(standings.getByText('Opening matches · Reactor, Earlier event')).toBeVisible()
+    expect(standings.getByText('Opening matches · Reactor, Event removed')).toBeVisible()
     expect(standings.getByText('Pending · Reactor · Success')).toBeVisible()
     expect(standings.getByText(/A restart after denial/)).toBeVisible()
     expect(standings.getAllByText('Era 1 · Reactor · Success')).toHaveLength(2)

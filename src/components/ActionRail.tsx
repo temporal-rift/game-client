@@ -8,6 +8,7 @@ import type { IllustrationSkin } from '../illustrations/catalogData'
 import type { ParadoxResolutionSession } from '../paradox/useParadoxResolution'
 import { RejectionNotice, TargetLines } from './DecisionParts'
 import { ParadoxDecisionControls, ParadoxDecisionPanel } from './ParadoxDecision'
+import { OBJECTIVE_SPECIAL_RULES } from '../reference/playerReference'
 
 interface ActionRailProps {
   readonly roundStatus: BoardRoundStatus | null
@@ -63,9 +64,9 @@ function DraftSummary({
     )
   }
   const prompt = selection.targetMode ? targetPrompt(selection.targetMode, selection.coordinates, selection.listSize) : null
-  const targets = describeTargets(selection.coordinates, { events: round.activeEvents, opponents: round.opponents })
+  const targets = describeTargets(selection.coordinates, { events: round.activeEvents, opponents: round.opponents, preview: round.preview })
   let effect = choice.kind === 'card' ? choice.card.effectSummary : choice.special.effectSummary
-  if (choice.kind === 'special' && round.objectiveMode) effect = 'Use the available faction action and choose its fixed targets.'
+  if (choice.kind === 'special' && round.objectiveMode) effect = OBJECTIVE_SPECIAL_RULES[choice.special.specialAction]
   return (
     <>
       <span className="decision-art">
@@ -124,7 +125,7 @@ function RoundPlanSummary({ action, round, decision, illustrationSkin }: {
 }) {
   const plan = round.plan
   const otherSelection = action.otherDraft ? actionSelectionFor(round, action.otherDraft) : null
-  const targets = { events: round.activeEvents, opponents: round.opponents }
+  const targets = { events: round.activeEvents, opponents: round.opponents, preview: round.preview }
   const declaration = plan?.declaration
   const locked = Boolean(plan?.planId)
   const committedCard = plan?.card ? round.hand.find((card) => card.cardInstanceId === plan.card?.cardInstanceId) : null

@@ -238,6 +238,9 @@ export function selectActionRoundView(state: GameStateView | null, ownPlayerId: 
   if (state.roundNumber === null || state.roundNumber === undefined) {
     return { kind: 'unavailable', reason: 'No action round is currently open.' }
   }
+  if (state.objectiveMarkRules && state.actionMode !== 'TWO_SLOT') {
+    return { kind: 'unavailable', reason: 'Waiting for the objective round plan window.' }
+  }
   if (state.actionMode === 'TWO_SLOT' && !state.myRoundPlan && !state.readyPlayerIds) {
     return { kind: 'unavailable', reason: 'No round plan window is currently open.' }
   }

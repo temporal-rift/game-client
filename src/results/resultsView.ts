@@ -117,6 +117,14 @@ function factionForPlayer(
   return players.find((player) => player.playerId === playerId)?.faction || null
 }
 
+function availableMarkTotal(playerId: string, players: readonly PlayerInGame[], scores: ScoresResponse | null): number | undefined {
+  const projected = players.find(player => player.playerId === playerId)?.objectiveMarks
+  const banked = scores?.scores.find(score => score.playerId === playerId)?.objectiveMarks
+  if (projected === undefined) return banked
+  if (banked === undefined) return projected
+  return Math.max(projected, banked)
+}
+
 function orderedPlayersFrom(
   result: GameResult,
   players: readonly PlayerInGame[],
@@ -138,7 +146,7 @@ function orderedPlayersFrom(
     playerId,
     playerName: playerNameFor(playerId, players, scores),
     score: scoreByPlayer.get(playerId)?.score ?? players.find((player) => player.playerId === playerId)?.score ?? 0,
-    ...(objectiveMode && { objectiveMode, objectiveMarks: scoreByPlayer.get(playerId)?.objectiveMarks }),
+    ...(objectiveMode && { objectiveMode, objectiveMarks: scoreByPlayer.get(playerId)?.objectiveMarks ?? availableMarkTotal(playerId, players, scores) }),
     ...(usesEraPlacement && { matchPoints: scoreByPlayer.get(playerId)?.matchPoints ?? undefined }),
     isWinner: winTypeByWinner.has(playerId),
     faction: factionForPlayer(playerId, isRevealed, result, scores, players),

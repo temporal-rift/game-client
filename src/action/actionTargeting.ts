@@ -125,6 +125,15 @@ export function targetPrompt(mode: TargetMode, coordinates: ActionCoordinates, l
 interface TargetNames {
   readonly events: readonly ActiveEventOption[]
   readonly opponents: readonly OpponentOption[]
+  readonly preview?: Exclude<OpenActionRoundView['preview'], undefined>
+}
+
+export function describeReservation(reservation: NonNullable<ActionCoordinates['reservation']>, preview?: Exclude<OpenActionRoundView['preview'], undefined>): string {
+  const event = preview?.revealedEvents.find(entry => entry.catalogEventId === reservation.catalogEventId)
+  const outcome = event?.outcomes[reservation.outcomeIndex]
+  const title = event?.title ?? `Catalog event ${reservation.catalogEventId}`
+  const branch = outcome?.description ?? `Outcome index ${reservation.outcomeIndex}`
+  return `${title} · ${branch}`
 }
 
 function describePlayerTargets(coordinates: ActionCoordinates, playerName: (playerId: string) => string): string[] {
@@ -139,7 +148,7 @@ function describePlayerTargets(coordinates: ActionCoordinates, playerName: (play
 }
 
 /** One line per chosen target, by event title, outcome description, player name or disguise. */
-export function describeTargets(coordinates: ActionCoordinates, { events, opponents }: TargetNames): readonly string[] {
+export function describeTargets(coordinates: ActionCoordinates, { events, opponents, preview }: TargetNames): readonly string[] {
   const eventById = new Map(events.map((event) => [event.eventId, event]))
   const playerName = (playerId: string) => opponents.find((opponent) => opponent.playerId === playerId)?.playerName ?? 'Unknown player'
   const eventTitle = (eventId: string) => eventById.get(eventId)?.title ?? 'Unknown event'
@@ -148,7 +157,7 @@ export function describeTargets(coordinates: ActionCoordinates, { events, oppone
 
   const lines: string[] = []
   if (coordinates.foresightMode) lines.push(coordinates.foresightMode.replaceAll('_', ' '))
-  if (coordinates.reservation) lines.push(`Reserved catalog outcome index ${coordinates.reservation.outcomeIndex}`)
+  if (coordinates.reservation) lines.push(`Reserved · ${describeReservation(coordinates.reservation, preview)}`)
   const { targetEventId, sourceOutcomeId, targetOutcomeId } = coordinates
   if (targetEventId) {
     lines.push(`Event: ${eventTitle(targetEventId)}`)

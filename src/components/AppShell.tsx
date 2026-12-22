@@ -226,7 +226,7 @@ export function AppShell({
           </section>
         )}
         <PlayerStrip players={view.players} targeting={controls?.players} />
-        {view.objective && <ObjectiveStandings view={view} history={eraHistory} />}
+        {view.objective && <ObjectiveStandings view={view} history={eraHistory} onRetry={onRetryEraHistory} />}
           {view.faction.usesEraPlacement && <EraStandings history={eraHistory} players={view.players} onRetry={onRetryEraHistory} />}
         <main className={terminal ? 'game-board-layout has-results' : 'game-board-layout'}>
           <FactionIntelPanel faction={view.faction} illustrationSkin={illustrationSkin} action={controls?.specials} />

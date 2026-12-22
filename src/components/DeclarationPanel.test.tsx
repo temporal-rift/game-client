@@ -42,7 +42,7 @@ describe('DeclarationPanel', () => {
       { outcomeId: 'outcome-1', description: 'Success', openingWeight: 40, openingEligible: true },
       { outcomeId: 'outcome-2', description: 'Erased', openingWeight: 0, openingEligible: false },
     ] }] }, draft: { kind: 'declaration', mode: 'RALLY', targetEventId: 'event-1', targetOutcomeId: 'outcome-1' } })
-    expect(screen.getByRole('button', { name: /Success · Opening 40% · Qualifying 50%/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Success · Opening 40% · Qualifying gain: configured grade-I Push/ })).toBeEnabled()
     expect(screen.getByRole('button', { name: /Erased · Opening 0%/ })).toBeDisabled()
     expect(screen.getByText(/make your own inward card contribution/)).toBeVisible()
   })
