@@ -232,7 +232,7 @@ export function selectActionRoundView(state: GameStateView | null, ownPlayerId: 
   if (!state) {
     return { kind: 'unavailable', reason: 'Game state is not loaded yet.' }
   }
-  if (state.phase !== 'ACTION_ROUND_1' && state.phase !== 'ACTION_ROUND_2' && state.phase !== 'ACTION_ROUND_3') {
+  if (!state.phase.startsWith('ACTION_ROUND_')) {
     return { kind: 'unavailable', reason: 'No action round is currently open.' }
   }
   if (state.roundNumber === null || state.roundNumber === undefined) {
