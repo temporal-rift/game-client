@@ -80,8 +80,8 @@ export interface BoardOutcome {
 }
 
 export interface BoardEvent {
-  readonly theme?: ActiveEvent['theme']
-  readonly successorThemes?: ActiveEvent['successorThemes']
+  readonly theme?: NonNullable<ActiveEvent['theme']>
+  readonly successorThemes?: NonNullable<ActiveEvent['successorThemes']>
   readonly eventId: string
   readonly title: string
   readonly carryOverState: ActiveEvent['carryOverState']

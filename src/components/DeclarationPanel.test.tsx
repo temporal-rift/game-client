@@ -37,6 +37,15 @@ function renderPanel(overrides = {}) {
 }
 
 describe('DeclarationPanel', () => {
+  it('shows the qualifying weight and disables an ineligible objective branch', () => {
+    renderPanel({ view: { ...view, objectiveMode: true, activeEvents: [{ ...view.activeEvents[0], outcomes: [
+      { outcomeId: 'outcome-1', description: 'Success', openingWeight: 40, openingEligible: true },
+      { outcomeId: 'outcome-2', description: 'Erased', openingWeight: 0, openingEligible: false },
+    ] }] }, draft: { kind: 'declaration', mode: 'RALLY', targetEventId: 'event-1', targetOutcomeId: 'outcome-1' } })
+    expect(screen.getByRole('button', { name: /Success · Opening 40% · Qualifying 50%/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Erased · Opening 0%/ })).toBeDisabled()
+    expect(screen.getByText(/make your own inward card contribution/)).toBeVisible()
+  })
   it('requires a currently offered target for a readable confirmation review', () => {
     renderPanel({
       view: { ...view, activeEvents: [] },

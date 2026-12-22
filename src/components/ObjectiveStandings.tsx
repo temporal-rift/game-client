@@ -1,11 +1,19 @@
 import type { BoardView } from '../board/boardView'
 import type { GameHistoryResponse } from '../api/projection'
 
+function catchUpLabel(marks: number, lead: number, remaining: number): string {
+  if (marks === lead) return 'Leading'
+  if (marks + remaining > lead) return 'Can overtake'
+  if (marks + remaining === lead) return 'Can tie'
+  return 'Cannot catch the current lead'
+}
+
 export function ObjectiveStandings({ view, history }: { readonly view: BoardView; readonly history?: GameHistoryResponse }) {
   const objective = view.objective
   if (!objective?.objectiveMarkRules) return null
   const eras = history?.eras.filter(era => era.objectiveMarks !== undefined) ?? []
-  const remaining = view.header.phase === 'GAME_ENDED' ? 0 : Math.max(0, objective.objectiveMarkRules.maxEras - (view.header.phase === 'ERA_END' ? view.header.eraNumber : view.header.eraNumber - 1))
+  const completedEras = view.header.phase === 'ERA_END' ? view.header.eraNumber : view.header.eraNumber - 1
+  const remaining = view.header.phase === 'GAME_ENDED' ? 0 : Math.max(0, objective.objectiveMarkRules.maxEras - completedEras)
   const totals = view.players.flatMap(player => player.objectiveMarks === undefined ? [] : [player.objectiveMarks])
   const lead = Math.max(0, ...totals)
   const name = (id: string) => view.players.find(player => player.playerId === id)?.name ?? 'Player'
@@ -16,7 +24,7 @@ export function ObjectiveStandings({ view, history }: { readonly view: BoardView
   return <section className="board-round-summary" aria-label="Objective marks">
     <h2>Objective marks</h2>
     <p>{remaining} eras remaining · Up to {objective.objectiveMarkRules.maxMarksPerEra} mark per era · Highest total wins; ties share the win.</p>
-    {remaining > 0 && totals.length === view.players.length && <ul>{view.players.map(player => <li key={player.playerId}>{player.name} · {player.objectiveMarks} marks · {player.objectiveMarks === lead ? 'Leading' : (player.objectiveMarks ?? 0) + remaining > lead ? 'Can overtake' : (player.objectiveMarks ?? 0) + remaining === lead ? 'Can tie' : 'Cannot catch the current lead'}</li>)}</ul>}
+    {remaining > 0 && totals.length === view.players.length && <ul>{view.players.map(player => <li key={player.playerId}>{player.name} · {player.objectiveMarks} marks · {catchUpLabel(player.objectiveMarks ?? 0, lead, remaining)}</li>)}</ul>}
     {eras.length > 0 && <details><summary>Mark history</summary>{eras.map(era => <div key={era.eraNumber}><h3>Era {era.eraNumber}</h3><ul>{era.objectiveMarks?.map(mark => <li key={mark.playerId}>{name(mark.playerId)} · +{mark.delta} · {mark.total} total</li>)}</ul></div>)}</details>}
     {objective.myForesightPreview?.revealedEvents.length ? <details><summary>Private preview · Era {objective.myForesightPreview.nextEraNumber}</summary>{objective.myForesightPreview.revealedEvents.map(event => <div key={event.catalogEventId}><strong>{event.title}</strong><ul>{event.outcomes.map(outcome => <li key={outcome.catalogOutcomeId}>{outcome.description} · Printed {outcome.initialProbability}%</li>)}</ul></div>)}</details> : null}
     {objective.myForesightReservation && <p>Private reservation · Era {objective.myForesightReservation.reservedEra} · Outcome index {objective.myForesightReservation.outcomeIndex} · {objective.myForesightReservation.status}</p>}

@@ -50,7 +50,7 @@ export interface ActiveEventOption {
 }
 
 export interface SpecialActionOption {
-  readonly foresightModes?: SpecialActionAvailability['foresightModes']
+  readonly foresightModes?: NonNullable<SpecialActionAvailability['foresightModes']>
   readonly specialAction: SpecialAction
   readonly name: string
   readonly effectSummary: string
@@ -82,7 +82,7 @@ export type ActionRoundView =
       readonly roundNumber: number
       readonly plan?: NonNullable<GameStateView['myRoundPlan']>
       readonly objectiveMode?: boolean
-      readonly preview?: GameStateView['myForesightPreview']
+      readonly preview?: Exclude<GameStateView['myForesightPreview'], undefined>
       readonly twoSlot?: boolean
       readonly hasSubmitted: boolean
       /** Null until an accepted decision for this round is recorded in game state. */
