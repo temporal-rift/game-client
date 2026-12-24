@@ -357,6 +357,7 @@ describe('App', () => {
   })
 
   it.each([
+    ['a lobby query on the home page', `/?game=${LOBBY}`, '/lobby'],
     ['an invalid lobby reference', '/lobbies/not%20a%20reference', '/lobby'],
     ['an invalid game reference', '/games/..%2Fadmin', '/lobby'],
     ['an unknown page', '/nowhere', '/lobby'],
@@ -372,18 +373,6 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Game lobby' })).toBeInTheDocument()
   })
 
-  it('lands legacy ?game= invitations on the lobby page', async () => {
-    window.history.replaceState(null, '', `/?game=${LOBBY}`)
-    vi.stubGlobal('fetch', lobbyServer(() => ({ ...lobbyView('WAITING'), currentPlayerId: undefined })))
-    sdk.client = signedInClient()
-
-    render(<App />)
-
-    await waitFor(() => expect(window.location.pathname).toBe(`/lobbies/${LOBBY}`))
-    const invitation = await screen.findByRole('region', { name: 'Lobby invitation' })
-    expect(invitation).toHaveTextContent(LOBBY)
-    expect(screen.getByLabelText('Player name')).toHaveValue('player-one')
-  })
 })
 
 function signedInClient(): Record<string, unknown> {

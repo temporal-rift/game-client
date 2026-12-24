@@ -3,8 +3,7 @@ import { useSignedIn } from '../routing/signedInContext'
 
 /**
  * `/` has no page of its own: it sends the player to their started game, their
- * lobby, or create/join, once lobby recovery has settled. (Legacy
- * `/?game=<lobbyId>` invitations are redirected by the route before this renders.)
+ * lobby, or create/join, once lobby recovery has settled.
  */
 export function HomeRedirect() {
   const { phase, lastGameId, lobby: view } = useSignedIn().lobby.state
