@@ -1,7 +1,6 @@
 /**
- * Search params stay plain strings, as the URLs this client shares and
- * receives use them (`?game=`, the OAuth callback fields): no JSON or
- * number coercion, and the first of a repeated parameter wins. Each route's
+ * Search params such as OAuth callback fields stay plain strings without
+ * JSON or number coercion. The first of a repeated parameter wins. Each route's
  * Zod search schema then decides what it accepts.
  */
 

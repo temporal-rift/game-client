@@ -82,7 +82,7 @@ Each page has its own URL, so reloads, bookmarks and shared links land on the sa
 |---|---|
 | `/` | Redirects to your started game, your lobby, or `/lobby` |
 | `/lobby` | Create or join a game |
-| `/lobbies/{lobbyId}` | One lobby; this is also the invitation link (legacy `/?game={lobbyId}` links still work) |
+| `/lobbies/{lobbyId}` | Lobby page and invitation link |
 | `/games/{gameId}` | One game's board, action rounds and results |
 | `/auth/callback` | OIDC redirect URI |
 

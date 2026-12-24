@@ -9,7 +9,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { Navigate, Outlet, createRootRouteWithContext, createRoute, createRouter, redirect } from '@tanstack/react-router'
 import { gameStateQuery, lobbyQuery, type QueryScope } from '../api/queries'
-import { authCallbackSearchSchema, legacyInvitationSearchSchema } from '../auth/invitation'
+import { authCallbackSearchSchema } from '../auth/invitation'
 import { GameRoute } from '../pages/GamePage'
 import { HomeRedirect } from '../pages/HomeRedirect'
 import { LobbyPage } from '../pages/LobbyPage'
@@ -26,21 +26,9 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   notFoundComponent: () => <Navigate to="/" replace />,
 })
 
-/**
- * `/` has no page of its own (see `HomeRedirect`). A legacy invitation
- * (`/?game=<lobbyId>`) lands on that lobby's page; any other search is ignored.
- */
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  validateSearch: (search: Record<string, unknown>): { readonly game?: string } => ({
-    game: legacyInvitationSearchSchema.shape.game.safeParse(search.game).data,
-  }),
-  beforeLoad: ({ search }) => {
-    if (search.game) {
-      throw redirect({ to: '/lobbies/$lobbyId', params: { lobbyId: search.game }, replace: true })
-    }
-  },
   component: HomeRedirect,
 })
 

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   buildLobbyInvitationUrl,
   parseAuthCallback,
-  parseLegacyLobbyInvitation,
   parseLobbyReference,
   urlCarriesCredentials,
 } from './invitation'
@@ -20,19 +19,10 @@ describe('invitation and callback URLs', () => {
     expect(() => buildLobbyInvitationUrl('https://app.example.test', 'not a reference!')).toThrow()
   })
 
-  it('still reads legacy ?game= invitations without deriving identity from them', () => {
-    expect(parseLegacyLobbyInvitation('?game=lobby-123&player=attacker&access_token=stolen')).toEqual({
-      lobbyId: 'lobby-123',
-    })
-    expect(parseLegacyLobbyInvitation('?player=someone')).toBeNull()
-    expect(parseLegacyLobbyInvitation('?game=<script>alert(1)</script>')).toBeNull()
-    expect(parseLegacyLobbyInvitation(`?game=${'a'.repeat(200)}`)).toBeNull()
-  })
-
   it('accepts only an exact lobby reference or an unambiguous invitation URL', () => {
     expect(parseLobbyReference('lobby-123')).toEqual({ lobbyId: 'lobby-123' })
     expect(parseLobbyReference('https://app.example.test/lobbies/lobby-123')).toEqual({ lobbyId: 'lobby-123' })
-    expect(parseLobbyReference('https://app.example.test/?game=lobby-123')).toEqual({ lobbyId: 'lobby-123' })
+    expect(parseLobbyReference('https://app.example.test/?game=lobby-123')).toBeNull()
     expect(parseLobbyReference('lobby-123?game=another-lobby')).toBeNull()
     expect(parseLobbyReference('https://app.example.test/lobbies/lobby-123?game=another-lobby')).toBeNull()
     expect(parseLobbyReference('https://app.example.test/lobbies/lobby-123#fragment')).toBeNull()
