@@ -17,11 +17,11 @@ function terminalStateBody(overrides: Partial<GameStateView> = {}): GameStateVie
     eraNumber: 3,
     revision: 41,
     phase: 'GAME_ENDED',
-    myObjectiveMarks: 12,
+    myObjectiveMarks: 3,
     myFaction: 'WEAVERS',
     players: [
-      { playerId: P1, playerName: 'Nora', objectiveMarks: 20, isConnected: true, faction: 'PROPHETS' },
-      { playerId: P2, playerName: 'Eli', objectiveMarks: 20, isConnected: true, faction: 'ERASERS' },
+      { playerId: P1, playerName: 'Nora', objectiveMarks: 3, isConnected: true, faction: 'PROPHETS' },
+      { playerId: P2, playerName: 'Eli', objectiveMarks: 3, isConnected: true, faction: 'ERASERS' },
     ],
     result: {
       endReason: 'WIN_CONDITION_MET',
@@ -30,8 +30,8 @@ function terminalStateBody(overrides: Partial<GameStateView> = {}): GameStateVie
         { playerId: P2, faction: 'ERASERS' },
       ],
       finalScores: [
-        { playerId: P1, objectiveMarks: 20 },
-        { playerId: P2, objectiveMarks: 20 },
+        { playerId: P1, objectiveMarks: 3 },
+        { playerId: P2, objectiveMarks: 3 },
       ],
       revealBoundary: 'FACTIONS_AND_SCORES_PUBLIC',
     },
@@ -48,8 +48,8 @@ function scoresBody(): Record<string, unknown> {
     gameId: GAME,
     eraNumber: 3,
     scores: [
-      { playerId: P1, playerName: 'Nora', objectiveMarks: 20, faction: 'PROPHETS' },
-      { playerId: P2, playerName: 'Eli', objectiveMarks: 20, faction: 'ERASERS' },
+      { playerId: P1, playerName: 'Nora', objectiveMarks: 3, faction: 'PROPHETS' },
+      { playerId: P2, playerName: 'Eli', objectiveMarks: 3, faction: 'ERASERS' },
     ],
   }
 }
@@ -96,7 +96,7 @@ describe('useResults', () => {
       return
     }
     expect(result.current.view.winners.map((winner) => winner.playerId)).toEqual([P1, P2])
-    expect(result.current.view.scores.find((entry) => entry.playerId === P1)?.objectiveMarks).toBe(20)
+    expect(result.current.view.scores.find((entry) => entry.playerId === P1)?.objectiveMarks).toBe(3)
   })
 
   it('does not expose the previous participant’s entitled data after a perspective switch', async () => {
@@ -106,7 +106,7 @@ describe('useResults', () => {
       if (url.endsWith('/scores')) {
         scoresCalls += 1
         // Alice's first read resolves; every later participant-scoped read hangs.
-        if (scoresCalls <= 2) {
+        if (scoresCalls === 1) {
           return jsonResponse(scoresBody())
         }
         return new Promise<Response>(() => {})
@@ -114,21 +114,21 @@ describe('useResults', () => {
       throw new Error(`unexpected url ${url}`)
     })
     const fetchFn = fetchMock as unknown as AuthenticatedFetchFn
-    const gameState = createGameStateSession({ state: terminalStateBody() })
+    const gameState = createGameStateSession({ state: terminalStateBody({ players: [] }) })
     const { result, rerender } = renderHookWithQueries(
       ({ perspectiveKey, ownPlayerId }: { perspectiveKey: string; ownPlayerId: string }) =>
         useResults({ ...BASE, fetchFn, gameState, ownPlayerId, perspectiveKey }),
       { initialProps: { perspectiveKey: 'alice', ownPlayerId: P1 } },
     )
-    await waitFor(() => expect(result.current.view).toMatchObject({ kind: 'complete', winners: [expect.anything(), expect.anything()] }))
+    await waitFor(() => expect(result.current.view).toMatchObject({
+      kind: 'complete', winners: [{ playerName: 'Nora' }, { playerName: 'Eli' }],
+    }))
 
     rerender({ perspectiveKey: 'bob', ownPlayerId: P2 })
-    await flush()
-
-    // Bob's own entitled reads never landed: Alice's reasons must not carry over.
-    if (result.current.view.kind === 'complete') {
-      expect(result.current.view).not.toHaveProperty('explanations')
-    }
+    await waitFor(() => expect(scoresCalls).toBe(2))
+    expect(result.current.view).toMatchObject({
+      kind: 'complete', winners: [{ playerName: null }, { playerName: null }],
+    })
   })
 
   it('does not leave the refresh control stuck after the context changes mid-refresh', async () => {
