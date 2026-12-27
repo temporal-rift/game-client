@@ -14,7 +14,6 @@ import type { RoundSummaryView } from '../round-summary/roundSummaryView'
 import { BoardDecisionAreas, type BoardDecisionSessions } from './BoardDecisionAreas'
 import { BoardRoundSummary } from './BoardRoundSummary'
 import { ObjectiveStandings } from './ObjectiveStandings'
-import { EraStandings } from './EraStandings'
 import { ResultsPanel } from './ResultsPanel'
 import { ActionRail } from './ActionRail'
 import { EventBoard, type EventParadoxMarking, type EventTargeting } from './EventBoard'
@@ -98,7 +97,7 @@ function boardControlsFor(action: ActionSubmissionSession, round: OpenActionRoun
     },
     events: targeting && {
       ...targeting,
-      rewrite: round.objectiveMode && selectedSpecial === 'REWRITE',
+      rewrite: selectedSpecial === 'REWRITE',
       onPickEvent: (eventId) => action.retarget(pickEvent(targetMode, coordinates, eventId, listSize)),
       onPickOutcome: (eventId, outcomeId) => action.retarget(pickOutcome(targetMode, coordinates, eventId, outcomeId)),
     },
@@ -112,7 +111,7 @@ function boardControlsFor(action: ActionSubmissionSession, round: OpenActionRoun
 
 function actionDecisionFor(action: ActionSubmissionSession | null, round: OpenActionRoundView | null) {
   if (!action || !round || round.hasSubmitted || action.submitPhase.kind === 'awaiting-projection') return null
-  if (round.twoSlot && !round.plan) return null
+  if (!round.plan) return null
   return { round, selection: actionSelectionFor(round, action.draft) }
 }
 
@@ -143,7 +142,7 @@ function paradoxControlsFor(paradox: ParadoxResolutionSession, phase: ParadoxPha
 
 function surfaceFor(round: OpenActionRoundView | null, paradoxPhase: ParadoxPhaseView | null): { readonly label: string; readonly prompt: string } | null {
   if (round) {
-    return { label: 'Your action', prompt: `Era ${round.eraNumber} · Round ${round.roundNumber} · ${round.twoSlot ? 'one card and one faction special, either optional' : 'one card or one special this round, or pass'}` }
+    return { label: 'Your round plan', prompt: `Era ${round.eraNumber} · Round ${round.roundNumber} · one card and one faction special, either optional` }
   }
   if (paradoxPhase) {
     return { label: 'Paradox resolution', prompt: `Era ${paradoxPhase.eraNumber} · Paradox resolution · one eligible card on an affected event, or pass` }
@@ -209,25 +208,14 @@ export function AppShell({
         <PhaseDeadline header={header} />
       </header>
       {failure && <LoadError message={failure.message} onRetry={onRetry} />}
-      <PlayerReference faction={view.faction.faction} objectiveMode={Boolean(view.objective)} />
+      <PlayerReference faction={view.faction.faction} />
       {!terminal && <PhaseGuide view={view} handSelection={handSelection} declaration={declaration} decisionPending={action?.submitPhase.kind === 'submitting' || action?.submitPhase.kind === 'awaiting-projection' || paradox?.submitPhase.kind === 'submitting' || paradox?.submitPhase.kind === 'awaiting-projection'} />}
 
       <BoardDecisionAreas declaration={declaration} />
       <DecisionSurface surface={surfaceFor(round, paradoxPhase)}>
         {roundSummary && <BoardRoundSummary view={roundSummary} />}
-        {view.blockedAnnihilates.length > 0 && (
-          <section className="board-round-summary" aria-label="Your action results">
-            {view.blockedAnnihilates.map(({ eraNumber, roundNumber }) => (
-              <p key={`${eraNumber}-${roundNumber}`}>
-                <strong>Era {eraNumber}{roundNumber != null && ` · Round ${roundNumber}`} · Your Annihilate</strong>
-                {' · '}Blocked by a chain protection — nothing was erased
-              </p>
-            ))}
-          </section>
-        )}
         <PlayerStrip players={view.players} targeting={controls?.players} />
-        {view.objective && <ObjectiveStandings view={view} history={eraHistory} onRetry={onRetryEraHistory} />}
-          {view.faction.usesEraPlacement && <EraStandings history={eraHistory} players={view.players} onRetry={onRetryEraHistory} />}
+        <ObjectiveStandings view={view} history={eraHistory} onRetry={onRetryEraHistory} />
         <main className={terminal ? 'game-board-layout has-results' : 'game-board-layout'}>
           <FactionIntelPanel faction={view.faction} illustrationSkin={illustrationSkin} action={controls?.specials} />
           {terminal ? (

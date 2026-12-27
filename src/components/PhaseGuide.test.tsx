@@ -19,14 +19,14 @@ function declarationSession(submitPhase: DeclarationSubmitPhase, view: Declarati
 
 describe('PhaseGuide', () => {
   it.each([
-    ['ACTION_ROUND_1', /Round 1: choose one action/, /Round 2/],
-    ['ACTION_ROUND_2', /Round 2: choose one action/, /bands appear before Round 3/],
-    ['ACTION_ROUND_3', /Round 3: choose one action/, /separate reaction phase/],
+    ['ACTION_ROUND_1', /Round 1: commit your plan/, /Round 2/],
+    ['ACTION_ROUND_2', /Round 2: commit your plan/, /bands appear before Round 3/],
+    ['ACTION_ROUND_3', /Round 3: commit your plan/, /separate reaction phase/],
     ['PARADOX_RESOLUTION', /React to the paradox/, /scores are evaluated/],
     ['RESOLUTION', /Resolving this era/, /outcomes and scores follow/],
     ['ERA_END', /Review this era/, /A new era begins/],
     ['LOBBY', /Waiting for the game/, /The host starts/],
-    ['ERA_START', /Preparing the next era/, /choose five cards/],
+    ['ERA_START', /Preparing the next era/, /choose your hand/],
     ['GAME_ENDED', /The game has ended/, /Return to the lobby/],
   ] as const)('explains %s and what follows', (phase, heading, next) => {
     const roundNumber = phase === 'ACTION_ROUND_1' ? 1 : phase === 'ACTION_ROUND_3' ? 3 : 2
@@ -48,12 +48,12 @@ describe('PhaseGuide', () => {
 
   it('explains hand selection and its timeout consequence', () => {
     render(<PhaseGuide view={toBoardView(gameStatePayload({ phase: 'HAND_SELECTION' }), null)} />)
-    expect(screen.getByText(/Read the seven offered cards/)).toBeInTheDocument()
-    expect(screen.getByText(/five cards are kept at random/)).toBeInTheDocument()
+    expect(screen.getByText(/Wait for your private offer/)).toBeInTheDocument()
+    expect(screen.getByText(/game selects your hand at random/)).toBeInTheDocument()
   })
 
   it.each([
-    [{ kind: 'idle' }, /As an Activist, you may publicly back/],
+    [{ kind: 'idle' }, /Publicly back one outcome/],
     [{ kind: 'skipped' }, /You declined the declaration/],
     [{ kind: 'submitting' }, /Your decision is being submitted/],
     [{ kind: 'declining' }, /Your decline is being submitted/],
@@ -65,10 +65,10 @@ describe('PhaseGuide', () => {
     expect(screen.getByText(message)).toBeInTheDocument()
   })
 
-  it('explains that an accepted declaration already uses Round 1', () => {
+  it('explains that an accepted declaration leaves the card slot open', () => {
     const view = toBoardView(gameStatePayload({ phase: 'ERA_START', phaseContext: { declarationOpen: true, paradoxOpen: false } }), null)
     render(<PhaseGuide view={view} declaration={declarationSession({ kind: 'idle' }, { kind: 'submitted', eraNumber: 1, deadline: null })} />)
-    expect(screen.getByText(/Your declaration is accepted and counts as your Round 1 action/)).toBeInTheDocument()
+    expect(screen.getByText(/Your declaration is accepted. Choose your card in Round 1/)).toBeInTheDocument()
   })
 
   it('asks players with an accepted hand to wait for the others', () => {
@@ -77,6 +77,6 @@ describe('PhaseGuide', () => {
       toggleCard: vi.fn(), confirm: vi.fn().mockResolvedValue(undefined), dismissRejection: vi.fn(),
     }
     render(<PhaseGuide view={toBoardView(gameStatePayload({ phase: 'HAND_SELECTION' }), null)} handSelection={handSelection} />)
-    expect(screen.getByText(/Your five cards are kept. Wait for the other players/)).toBeInTheDocument()
+    expect(screen.getByText(/Your hand is confirmed. Wait for the other players/)).toBeInTheDocument()
   })
 })

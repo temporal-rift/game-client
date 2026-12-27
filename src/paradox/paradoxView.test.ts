@@ -10,7 +10,7 @@ function state(overrides: Partial<GameStateView> = {}): GameStateView {
       phase: 'PARADOX_RESOLUTION',
       roundNumber: 3,
       myFaction: null,
-      myScore: 0,
+      myObjectiveMarks: 0,
       deadlines: { handSelectionExpiresAt: null, actionRoundExpiresAt: null, paradoxResolutionExpiresAt: '2026-01-01T00:00:30Z' },
       phaseContext: {
         declarationOpen: false,
@@ -76,7 +76,7 @@ describe('selectParadoxResolutionView', () => {
 
   it('recovers an accepted paradox-resolution pass from its window and choice', () => {
     const view = selectParadoxResolutionView(
-      state({ mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }] }),
+      state({ mySubmissions: [{ eraNumber: 2, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }] }),
     )
 
     expect(view).toMatchObject({
@@ -95,7 +95,6 @@ describe('selectParadoxResolutionView', () => {
         mySubmissions: [
           {
             eraNumber: 2,
-            roundNumber: null,
             window: 'PARADOX_RESOLUTION',
             choice: 'CARD',
             status: 'ACCEPTED',

@@ -82,7 +82,7 @@ describe('useDeclaration', () => {
     )
     const accepted = declarationState({
       revision: 2,
-      mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'DECLARATION', status: 'ACCEPTED' }],
+      mySubmissions: [{ eraNumber: 2, window: 'DECLARATION', status: 'ACCEPTED' }],
     })
     const gameState = createGameStateSession({ state: declarationState(), refresh: async () => accepted })
     const { result } = renderHookWithQueries(() =>
@@ -119,7 +119,7 @@ describe('useDeclaration', () => {
     })
     const accepted = declarationState({
       revision: 2,
-      mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'DECLARATION', status: 'ACCEPTED' }],
+      mySubmissions: [{ eraNumber: 2, window: 'DECLARATION', status: 'ACCEPTED' }],
     })
     const gameState = createGameStateSession({ state: declarationState(), refresh: async () => accepted })
     const { result } = renderHookWithQueries(() =>

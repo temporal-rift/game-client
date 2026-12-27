@@ -3,6 +3,7 @@ import { CARD_TYPES, FACTIONS, SPECIAL_ACTIONS } from '../api/action'
 import {
   CARD_CATEGORIES,
   cardCategoryDisplayName,
+  cardEffectSummary,
   cardTargetListSize,
   cardTargetMode,
   FACTION_SPECIALS,
@@ -150,19 +151,11 @@ describe('cardTargetListSize', () => {
 })
 
 describe('specialEffectSummary', () => {
-  it('describes a Rewrite as a locked commitment with a miss penalty', () => {
-    const summary = specialEffectSummary('REWRITE')
-    expect(summary).toMatch(/first Rewrite of the era is locked/)
-    expect(summary).toMatch(/a miss costs points/)
-    expect(summary).not.toMatch(/replac/i)
-  })
-
-  it('scores Expose only on the event of the Activist’s own declaration', () => {
-    expect(specialEffectSummary('EXPOSE')).toMatch(/only when that signature is on the event of your own declaration that era/)
-  })
-
-  it('scores a leading Annihilate only when it changed the winner', () => {
-    expect(specialEffectSummary('ANNIHILATE')).toMatch(/only when it changed which outcome won/)
+  it('explains objective criteria without point penalties', () => {
+    expect(specialEffectSummary('REWRITE')).toContain('eligible opening underdog')
+    expect(specialEffectSummary('EXPOSE')).toContain('no separate mark')
+    expect(specialEffectSummary('ANNIHILATE')).toContain('sole positive leader')
+    expect(cardEffectSummary('DETONATE')).toContain('Contest Stabilize')
   })
 })
 

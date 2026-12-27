@@ -11,10 +11,10 @@ interface PhaseInstructions {
 function declarationGuideFor(declaration?: DeclarationSession | null): PhaseInstructions {
   let instruction: string
   const title = 'Before Round 1: optional public declaration'
-  if (declaration?.view.kind === 'open') instruction = declaration.view.twoSlot ? 'Publicly back one outcome with Rally or eligible Momentum. A declaration fixes your faction slot and leaves your card slot available.' : 'As an Activist, you may publicly back one outcome with Rally or eligible Momentum. Declaring uses your Round 1 action. Decline if you prefer to play a card or another special in Round 1.'
-  else if (declaration?.view.kind === 'submitted') instruction = declaration.view.twoSlot ? 'Your declaration is accepted. Choose your card in Round 1.' : 'Your declaration is accepted and counts as your Round 1 action. You do not need to choose again in Round 1.'
+  if (declaration?.view.kind === 'open') instruction = 'Publicly back one outcome with Rally or eligible Momentum. A declaration fixes your faction slot and leaves your card slot available.'
+  else if (declaration?.view.kind === 'submitted') instruction = 'Your declaration is accepted. Choose your card in Round 1.'
   else instruction = 'You do not need to act in this phase. Only eligible Activists can declare. You can read your cards and plan your Round 1 action.'
-  if (declaration?.submitPhase.kind === 'skipped') instruction = 'You declined the declaration. Your ordinary Round 1 action is still available.'
+  if (declaration?.submitPhase.kind === 'skipped') instruction = 'You declined the declaration. Both Round 1 slots remain open.'
   if (declaration?.submitPhase.kind === 'submitting') instruction = 'Your decision is being submitted. Wait for the server acknowledgement.'
   if (declaration?.submitPhase.kind === 'declining') instruction = 'Your decline is being submitted. Wait for the server acknowledgement.'
   if (declaration?.submitPhase.kind === 'awaiting-projection') instruction = 'Your declaration is being reconciled. Wait for authoritative game state before choosing again.'
@@ -26,26 +26,21 @@ function declarationGuideFor(declaration?: DeclarationSession | null): PhaseInst
 function handGuideFor(handSelection?: HandSelectionSession): PhaseInstructions {
   const title = 'Build your hand for this era'
   const instruction = handSelection?.view.kind === 'accepted' || handSelection?.submitPhase.kind === 'submitted'
-    ? 'Your five cards are kept. Wait for the other players to finish; you can use this time to read your faction abilities.'
-    : 'Read the seven offered cards, choose the five you want to keep, then confirm. Consider your faction goal and the current events. Unused cards will be discarded at the end of this era.'
-  const next = 'After everyone keeps a hand, Activists have an optional declaration opportunity before Round 1. If your selection time expires, five cards are kept at random.'
+    ? 'Your hand is confirmed. Wait for the other players to finish; you can use this time to read your faction abilities.'
+    : handSelection?.view.kind === 'open'
+      ? `Choose ${handSelection.view.requiredSelectionCount} of your ${handSelection.view.cards.length} cards, then confirm.`
+      : 'Wait for your private offer.'
+  const next = 'After everyone keeps a hand, Activists have an optional declaration opportunity before Round 1. If your selection time expires, the game selects your hand at random.'
   return { title, instruction, next }
 }
 
 function actionGuideFor(view: BoardView): PhaseInstructions {
   let next: string
   const round = view.header.round?.number
-  const title = `Round ${round ?? ''}: ${view.header.twoSlot ? 'commit your plan' : 'choose one action'}`
-  let instruction: string
-  if (view.header.twoSlot) {
-    instruction = view.roundStatus?.hasSubmitted
+  const title = `Round ${round ?? ''}: commit your plan`
+  const instruction = view.roundStatus?.hasSubmitted
       ? 'Your plan is committed. Wait for the round to close.'
       : 'Choose a card and a faction special with independent targets. Either slot may be empty. Commit both together, or pass.'
-  } else {
-    instruction = view.roundStatus?.hasSubmitted
-      ? 'Your action is submitted. Wait for the other players; you cannot submit a second action this round.'
-      : 'Choose one playable card or available faction special, select its highlighted targets, review your choice, then confirm. You can also pass. Choices are secret and resolve together; submitting last gives no advantage.'
-  }
   if (round === 3) next = 'After everyone decides or time expires, the era resolves. Any detected paradox opens a separate reaction phase.'
   else if (round === 2) next = 'After this round resolves, updated public probability bands appear before Round 3 opens.'
   else next = 'After this round resolves, review the summary and any private information before choosing in Round 2.'
@@ -64,7 +59,7 @@ function paradoxGuideFor(view: BoardView): PhaseInstructions {
 function passiveGuideFor(phase: BoardView['header']['phase']): PhaseInstructions {
   const text = {
     LOBBY: ['Waiting for the game to begin', 'Use Cards & factions to learn the shared rules.', 'The host starts the game when the lobby is ready.'],
-    ERA_START: ['Preparing the next era', 'No action is needed while events and private card offers arrive.', 'You will choose five cards from your next seven-card offer.'],
+    ERA_START: ['Preparing the next era', 'No action is needed while events and private card offers arrive.', 'You will choose your hand from your next private offer.'],
     RESOLUTION: ['Resolving this era', 'No action is needed. The game applies actions and checks for paradoxes.', 'You may receive a paradox reaction choice; otherwise outcomes and scores follow.'],
     ERA_END: ['Review this era’s results', 'Review the outcomes and scores. No action is needed during the transition.', 'A new era begins unless a victory or special ending finishes the game.'],
     GAME_ENDED: ['The game has ended', 'Review the final scores, revealed factions and results.', 'Return to the lobby when you are ready.'],

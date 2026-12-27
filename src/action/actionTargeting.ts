@@ -212,19 +212,19 @@ export function actionSelectionFor(view: OpenActionRoundView, draft: ActionDraft
         targetMode: card.targetMode,
         listSize,
         coordinates: draft.coordinates,
-        isComplete: coordinatesComplete(card.targetMode, draft.coordinates, listSize) && (!view.twoSlot || card.cardType !== 'NULLIFY' || (draft.coordinates.nullifyTargets?.length ?? 0) === listSize),
+        isComplete: coordinatesComplete(card.targetMode, draft.coordinates, listSize) && (card.cardType !== 'NULLIFY' || (draft.coordinates.nullifyTargets?.length ?? 0) === listSize),
       }
     }
     case 'special': {
       const special = view.specials.find((entry) => entry.specialAction === draft.specialAction)
       if (!special?.available) return none
       const mode = draft.coordinates.foresightMode
-      const forecast = view.objectiveMode && special.specialAction === 'FORESIGHT'
+      const forecast = special.specialAction === 'FORESIGHT'
       const targetMode = forecast && (mode === 'PREVIEW_ONLY' || mode === 'RESERVE' || !mode) ? 'NONE' : special.targetMode
       const validForecast = !forecast || Boolean(mode && special.foresightModes?.includes(mode) && (mode !== 'RESERVE' || view.preview?.revealedEvents.some(event => event.catalogEventId === draft.coordinates.reservation?.catalogEventId && event.outcomes.some((_, index) => index === draft.coordinates.reservation?.outcomeIndex))))
       const event = view.activeEvents.find(entry => entry.eventId === draft.coordinates.targetEventId)
       const outcome = event?.outcomes.find(entry => entry.outcomeId === draft.coordinates.targetOutcomeId)
-      const validRewrite = !view.objectiveMode || special.specialAction !== 'REWRITE' || Boolean(outcome?.openingEligible && outcome.openingWeight !== undefined && event?.outcomes.some(entry => entry.openingEligible && (entry.openingWeight ?? 0) > outcome.openingWeight!))
+      const validRewrite = special.specialAction !== 'REWRITE' || Boolean(outcome?.openingEligible && outcome.openingWeight !== undefined && event?.outcomes.some(entry => entry.openingEligible && (entry.openingWeight ?? 0) > outcome.openingWeight!))
       return {
         choice: { kind: 'special', special },
         targetMode,

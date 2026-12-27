@@ -19,7 +19,7 @@ export type HandSelectionView =
       readonly gameId: string
       readonly eraNumber: number
       readonly cards: readonly OfferedHandCard[]
-      readonly requiredSelectionCount: 5
+      readonly requiredSelectionCount: number
       readonly expiresAt: string
     }
   | {
@@ -57,7 +57,7 @@ export function selectHandSelectionView(state: GameStateView | null): HandSelect
   // The accepted hand carries no deal slots: it keeps the order the server lists it in.
   const acceptedCards = offeredCards(state.myHand.map((card, index) => ({ ...card, dealSlot: index + 1 })))
   if (accepted) {
-    if (acceptedCards?.length === 5) {
+    if (acceptedCards && acceptedCards.length >= 4 && acceptedCards.length <= 6) {
       return { kind: 'accepted', eraNumber: state.eraNumber, cards: acceptedCards }
     }
     return { kind: 'unavailable', reason: 'Your accepted hand is being refreshed.' }
@@ -71,7 +71,9 @@ export function selectHandSelectionView(state: GameStateView | null): HandSelect
     return { kind: 'unavailable', reason: 'Your private card offer is being refreshed.' }
   }
   const cards = offeredCards(pending.cards)
-  if (cards?.length !== 7) {
+  const keep = pending.requiredSelectionCount
+  if (!cards || cards.length < 5 || cards.length > 9 || !Number.isInteger(keep) || keep < 4 || keep > 6 ||
+    keep > cards.length || cards.some((card, index) => card.dealSlot !== index + 1)) {
     return { kind: 'unavailable', reason: 'Your private card offer is incomplete. Refreshing authoritative state.' }
   }
   return {

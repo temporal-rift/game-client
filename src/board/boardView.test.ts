@@ -4,9 +4,9 @@ import { baseGameState } from '../game/gameStateFixtures'
 import { toBoardView } from './boardView'
 
 const PLAYERS: PlayerInGame[] = [
-  { playerId: 'p-me', playerName: 'Ana', score: 8, isConnected: true, faction: null },
-  { playerId: 'p-bo', playerName: 'Bo', score: 6, isConnected: true, faction: null },
-  { playerId: 'p-cy-0000-0000', playerName: null, score: 5, isConnected: true, faction: 'WEAVERS' },
+  { playerId: 'p-me', playerName: 'Ana', objectiveMarks: 8, isConnected: true, faction: null },
+  { playerId: 'p-bo', playerName: 'Bo', objectiveMarks: 6, isConnected: true, faction: null },
+  { playerId: 'p-cy-0000-0000', playerName: null, objectiveMarks: 5, isConnected: true, faction: 'WEAVERS' },
 ]
 
 const EVENTS: ActiveEvent[] = [
@@ -60,9 +60,9 @@ describe('toBoardView', () => {
     const state = baseGameState({ myFaction: 'PROPHETS', players: PLAYERS })
 
     expect(toBoardView(state, 'p-me').players).toMatchObject([
-      { playerId: 'p-me', name: 'Ana', score: 8, isCurrentPlayer: true, factionName: 'Prophets' },
-      { playerId: 'p-bo', name: 'Bo', score: 6, isCurrentPlayer: false, factionName: null },
-      { playerId: 'p-cy-0000-0000', name: 'Player p-cy-000', score: 5, isCurrentPlayer: false, factionName: 'Weavers' },
+      { playerId: 'p-me', name: 'Ana', objectiveMarks: 8, isCurrentPlayer: true, factionName: 'Prophets' },
+      { playerId: 'p-bo', name: 'Bo', objectiveMarks: 6, isCurrentPlayer: false, factionName: null },
+      { playerId: 'p-cy-0000-0000', name: 'Player p-cy-000', objectiveMarks: 5, isCurrentPlayer: false, factionName: 'Weavers' },
     ])
   })
 
@@ -73,11 +73,10 @@ describe('toBoardView', () => {
     expect(players[0].factionName).toBeNull()
   })
 
-  it('shows the own score against the transmitted threshold and each own special with its budgets', () => {
+  it('shows the caller’s marks and each own special with its budgets', () => {
     const state = baseGameState({
       myFaction: 'PROPHETS',
-      myScore: 8,
-      victory: { standingsFormat: 'TOTAL', normalVictory: true, winScoreThreshold: 25 },
+      myObjectiveMarks: 8,
       mySpecialActions: ['FORESIGHT', 'SEAL', 'FULFILLMENT'],
       mySpecialBudgets: [
         { specialAction: 'SEAL', remainingUsesThisEra: 1, remainingUsesThisGame: 2 },
@@ -87,7 +86,7 @@ describe('toBoardView', () => {
 
     const faction = toBoardView(state, 'p-me').faction
 
-    expect(faction).toMatchObject({ faction: 'PROPHETS', factionName: 'Prophets', score: 8, winScoreThreshold: 25 })
+    expect(faction).toMatchObject({ faction: 'PROPHETS', factionName: 'Prophets', objectiveMarks: 8 })
     expect(faction.specials).toEqual([
       { specialAction: 'FORESIGHT', name: 'Foresight', remainingThisEra: 0, remainingThisGame: 3 },
       { specialAction: 'SEAL', name: 'Seal', remainingThisEra: 1, remainingThisGame: 2 },
@@ -107,7 +106,7 @@ describe('toBoardView', () => {
       publicBands: [{ eventId: 'evt-1', observedInRound: 2, outcomes: [{ outcomeId: 'out-1a', band: 'HIGH' }, { outcomeId: 'out-1b', band: 'LOW' }] }],
     })
 
-    expect(toBoardView(state, 'p-me').events).toEqual([
+    expect(toBoardView(state, 'p-me').events).toMatchObject([
       {
         eventId: 'evt-1',
         title: 'Reactor ignition',
@@ -140,6 +139,8 @@ describe('toBoardView', () => {
 
   it('reports open action-round progress and whether the current player is still pending', () => {
     const state = baseGameState({
+      readyPlayerIds: ['p-cy-0000-0000'],
+      players: PLAYERS,
       phase: 'ACTION_ROUND_1',
       phaseContext: {
         declarationOpen: false,
@@ -149,7 +150,7 @@ describe('toBoardView', () => {
     })
 
     expect(toBoardView(state, 'p-me').roundStatus).toEqual({ submittedCount: 1, totalPlayers: 3, hasSubmitted: false })
-    expect(toBoardView(state, 'p-cy').roundStatus?.hasSubmitted).toBe(true)
+    expect(toBoardView(state, 'p-cy-0000-0000').roundStatus?.hasSubmitted).toBe(true)
     expect(toBoardView(state, null).roundStatus?.hasSubmitted).toBeNull()
   })
 

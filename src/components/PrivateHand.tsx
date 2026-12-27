@@ -130,7 +130,7 @@ function OpenHandOffer({
         <span>Time to choose your hand</span>
         <strong aria-label="Time remaining">{deadline}</strong>
       </p>
-      <p className="hand-selection-instruction">Keep exactly {view.requiredSelectionCount} of your seven private cards.</p>
+      <p className="hand-selection-instruction">Keep exactly {view.requiredSelectionCount} of your {view.cards.length} private cards.</p>
       {submitPhase.kind === 'rejected' && (
         <div className="hand-selection-rejection" role="alert">
           <p>{submitPhase.message}</p>
@@ -163,7 +163,7 @@ function OpenHandOffer({
         })}
       </ul>
       <button className="hand-selection-confirm" type="button" disabled={!canConfirm} onClick={() => void confirm()}>
-        {submitPhase.kind === 'submitting' ? 'Confirming hand…' : 'Confirm five cards'}
+        {submitPhase.kind === 'submitting' ? 'Confirming hand…' : `Confirm ${view.requiredSelectionCount} cards`}
       </button>
     </section>
   )

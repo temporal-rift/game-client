@@ -15,12 +15,12 @@ function liveState(overrides: Partial<GameStateView> = {}): GameStateView {
     phase: 'ACTION_ROUND_2',
     roundNumber: 2,
     myFaction: 'PROPHETS',
-    myScore: 8,
-    victory: { standingsFormat: 'TOTAL', normalVictory: true, winScoreThreshold: 20 },
+    myObjectiveMarks: 3,
+    readyPlayerIds: ['p-cy'],
     players: [
-      { playerId: 'p-me', playerName: 'Ana', score: 8, isConnected: true, faction: null },
-      { playerId: 'p-bo', playerName: 'Bo', score: 6, isConnected: true, faction: null },
-      { playerId: 'p-cy', playerName: 'Cy', score: 5, isConnected: true, faction: null },
+      { playerId: 'p-me', playerName: 'Ana', objectiveMarks: 8, isConnected: true, faction: null },
+      { playerId: 'p-bo', playerName: 'Bo', objectiveMarks: 6, isConnected: true, faction: null },
+      { playerId: 'p-cy', playerName: 'Cy', objectiveMarks: 5, isConnected: true, faction: null },
     ],
     activeEvents: [
       {

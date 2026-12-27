@@ -10,18 +10,17 @@ function renderFaction(overrides: Partial<GameStateView>) {
 }
 
 describe('FactionIntelPanel', () => {
-  it('shows the own faction, score against the transmitted threshold, and each special with its uses', () => {
+  it('shows the own faction, marks, and each special with its uses', () => {
     const { container } = renderFaction({
       myFaction: 'PROPHETS',
-      myScore: 8,
-      victory: { standingsFormat: 'TOTAL', normalVictory: true, winScoreThreshold: 20 },
+      myObjectiveMarks: 8,
       mySpecialActions: ['SEAL', 'FORESIGHT'],
       mySpecialBudgets: [{ specialAction: 'SEAL', remainingUsesThisEra: 1, remainingUsesThisGame: 2 }],
     })
 
     expect(screen.getByText('Prophets')).toBeInTheDocument()
     expect(screen.getByText('8')).toBeInTheDocument()
-    expect(screen.getByText('/ 20 to win')).toBeInTheDocument()
+    expect(screen.getByText('Your marks')).toBeInTheDocument()
     const specials = screen.getByRole('list', { name: 'Faction specials' })
     expect(specials).toHaveTextContent('Seal1 this era · 2 this game')
     expect(specials).toHaveTextContent('Foresight')

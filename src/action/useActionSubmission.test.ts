@@ -1,5 +1,5 @@
 import { act, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthenticatedFetchFn } from '../api/projection'
 import type { GameStateView } from '../api/projection'
 import { createGameStateSession } from '../game/gameStateTestSupport'
@@ -23,7 +23,7 @@ function stateBody(overrides: Partial<GameStateView> = {}): GameStateView {
     phase: 'ACTION_ROUND_1',
     roundNumber: 1,
     myFaction: 'ERASERS',
-    myScore: 0,
+    myRoundPlan: { cardAvailable: true, specialAvailable: true },
     myHand: [{ cardInstanceId: CARD, cardType: 'PUSH', grade: 'II', isPlayableThisRound: true }],
     activeEvents: [{ eventId: EVT, title: 'Evt', carryOverState: 'FRESH', outcomes: [{ outcomeId: OUT, description: 'Out', initialProbability: 100 }] }],
     mySpecialActions: [],
@@ -51,9 +51,16 @@ function deferred<T>() {
 const BASE_OPTIONS = { apiBaseUrl: 'https://api.example.test', ownPlayerId: ME }
 
 describe('useActionSubmission', () => {
+  const planId = 'c9b42ee2-ff61-4ec1-952d-8a2f9f92b520'
+  const locked = { cardAvailable: false, specialAvailable: false, planId }
+  beforeEach(() => {
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue(planId)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
   it('submits a selected card with its coordinates and clears the draft on acceptance', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      jsonResponse({ gameId: GAME, eraNumber: 2, roundNumber: 1, playerId: ME, status: 'SUBMITTED', roundClosed: false }),
+      jsonResponse({ planId, status: 'LOCKED' }),
     )
     const fetchFn = fetchMock as unknown as AuthenticatedFetchFn
     const gameState = createGameStateSession({ state: stateBody() })
@@ -72,16 +79,14 @@ describe('useActionSubmission', () => {
     expect(gameState.refresh).toHaveBeenCalledTimes(1)
     const postCall = fetchMock.mock.calls[0]
     expect(JSON.parse((postCall[1] as RequestInit).body as string)).toEqual({
-      actionType: 'CARD',
-      cardInstanceId: CARD,
-      targetEventId: EVT,
-      targetOutcomeId: OUT,
+      planId,
+      card: { cardInstanceId: CARD, targetEventId: EVT, targetOutcomeId: OUT },
     })
   })
 
   it('submits a Decoy draft with only its disguise category and no target', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      jsonResponse({ gameId: GAME, eraNumber: 2, roundNumber: 1, playerId: ME, status: 'SUBMITTED', roundClosed: false }),
+      jsonResponse({ planId, status: 'LOCKED' }),
     )
     const fetchFn = fetchMock as unknown as AuthenticatedFetchFn
     const gameState = createGameStateSession({
@@ -101,9 +106,8 @@ describe('useActionSubmission', () => {
     expect(result.current.submitPhase).toEqual({ kind: 'awaiting-projection' })
     const postCall = fetchMock.mock.calls[0]
     expect(JSON.parse((postCall[1] as RequestInit).body as string)).toEqual({
-      actionType: 'CARD',
-      cardInstanceId: DECOY_CARD,
-      disguiseCategory: 'DISRUPTION',
+      planId,
+      card: { cardInstanceId: DECOY_CARD, disguiseCategory: 'DISRUPTION' },
     })
   })
 
@@ -113,7 +117,7 @@ describe('useActionSubmission', () => {
     }) as unknown as AuthenticatedFetchFn
     const gameState = createGameStateSession({
       state: stateBody(),
-      refresh: async () => stateBody({ revision: 2, mySubmissions: [{ eraNumber: 2, roundNumber: 1, window: 'ACTION', choice: 'CARD', status: 'ACCEPTED' }] }),
+      refresh: async () => stateBody({ revision: 2, myRoundPlan: locked }),
     })
 
     const { result } = renderHookWithQueries(() => useActionSubmission({ ...BASE_OPTIONS, fetchFn, gameState }))
@@ -174,7 +178,7 @@ describe('useActionSubmission', () => {
 
   it('clears a selected special when a same-round refresh makes it unavailable', async () => {
     const fetchFn = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      jsonResponse({ gameId: GAME, eraNumber: 2, roundNumber: 1, playerId: ME, status: 'SUBMITTED', roundClosed: false }),
+      jsonResponse({ planId, status: 'LOCKED' }),
     )
     const available = stateBody({
       myFaction: 'REVISIONISTS',
@@ -214,11 +218,11 @@ describe('useActionSubmission', () => {
 
   it('submits a pass with no card, special or target', async () => {
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
-      jsonResponse({ gameId: GAME, eraNumber: 2, roundNumber: 1, playerId: ME, status: 'SUBMITTED', roundClosed: false }),
+      jsonResponse({ planId, status: 'LOCKED' }),
     )
     const gameState = createGameStateSession({
       state: stateBody(),
-      refresh: async () => stateBody({ revision: 2, mySubmissions: [{ eraNumber: 2, roundNumber: 1, window: 'ACTION', choice: 'PASS', status: 'ACCEPTED' }] }),
+      refresh: async () => stateBody({ revision: 2, myRoundPlan: locked }),
     })
     const { result } = renderHookWithQueries(() => useActionSubmission({ ...BASE_OPTIONS, fetchFn: fetchMock as unknown as AuthenticatedFetchFn, gameState }))
 
@@ -229,8 +233,8 @@ describe('useActionSubmission', () => {
     })
 
     const [url, init] = fetchMock.mock.calls[0]
-    expect(String(url)).toBe(`https://api.example.test/api/v1/games/${GAME}/eras/2/rounds/1/actions`)
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ actionType: 'PASS' })
+    expect(String(url)).toBe(`https://api.example.test/api/v1/games/${GAME}/eras/2/rounds/1/plan`)
+    expect(JSON.parse((init as RequestInit).body as string)).toEqual({ planId })
     expect(result.current.draft).toEqual({ kind: 'none' })
     expect(result.current.rejection).toBeNull()
   })
@@ -257,7 +261,7 @@ describe('useActionSubmission', () => {
 
   it('reports a pass rejected as a duplicate while showing the recorded submission', async () => {
     const fetchFn = vi.fn(async () => problemResponse(409, '409-02'))
-    const accepted = stateBody({ revision: 2, mySubmissions: [{ eraNumber: 2, roundNumber: 1, window: 'ACTION', choice: 'CARD', status: 'ACCEPTED' }] })
+    const accepted = stateBody({ revision: 2, myRoundPlan: locked })
     const gameState = createGameStateSession({ state: stateBody(), refresh: async () => accepted })
     const { result, rerender } = renderHookWithQueries(
       ({ session }) => useActionSubmission({ ...BASE_OPTIONS, fetchFn: fetchFn as unknown as AuthenticatedFetchFn, gameState: session }),
@@ -297,7 +301,7 @@ describe('useActionSubmission', () => {
   it('clears a stale draft once the round already shows an accepted submission', () => {
     const fetchFn = vi.fn() as unknown as AuthenticatedFetchFn
     const gameState = createGameStateSession({
-      state: stateBody({ mySubmissions: [{ eraNumber: 2, roundNumber: 1, window: 'ACTION', choice: 'CARD', status: 'ACCEPTED' }] }),
+      state: stateBody({ myRoundPlan: locked }),
     })
 
     const { result } = renderHookWithQueries(() => useActionSubmission({ ...BASE_OPTIONS, fetchFn, gameState }))
@@ -312,7 +316,7 @@ describe('useActionSubmission', () => {
   it.each(['success', 'error'] as const)('ignores a late %s refresh after the next round opens', async (completion) => {
     const fetchFn = vi.fn(async () => {
       if (completion === 'error') throw new TypeError('network down')
-      return jsonResponse({ gameId: GAME, eraNumber: 2, roundNumber: 1, playerId: ME, status: 'SUBMITTED', roundClosed: false })
+      return jsonResponse({ planId, status: 'LOCKED' })
     }) as unknown as AuthenticatedFetchFn
     const refresh = deferred<GameStateView | null>()
     const firstRound = createGameStateSession({ state: stateBody(), refresh: () => refresh.promise })
@@ -340,7 +344,7 @@ describe('useActionSubmission', () => {
     expect(result.current.draft).toEqual(nextDraft)
 
     await act(async () => {
-      refresh.resolve(stateBody({ revision: 2, mySubmissions: [{ eraNumber: 2, roundNumber: 1, window: 'ACTION', choice: 'CARD', status: 'ACCEPTED' }] }))
+      refresh.resolve(stateBody({ revision: 2, myRoundPlan: locked }))
       await refresh.promise
     })
 

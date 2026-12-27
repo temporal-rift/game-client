@@ -7,9 +7,9 @@ export function boardKnowledgeState(overrides: Partial<GameStateView> = {}): Gam
     roundNumber: 3,
     myFaction: 'PROPHETS',
     players: [
-      { playerId: 'p-me', playerName: 'Ana', score: 8, isConnected: true, faction: null },
-      { playerId: 'p-bo', playerName: 'Bo', score: 6, isConnected: true, faction: null },
-      { playerId: 'p-cy', playerName: 'Cy', score: 5, isConnected: true, faction: null },
+      { playerId: 'p-me', playerName: 'Ana', objectiveMarks: 8, isConnected: true, faction: null },
+      { playerId: 'p-bo', playerName: 'Bo', objectiveMarks: 6, isConnected: true, faction: null },
+      { playerId: 'p-cy', playerName: 'Cy', objectiveMarks: 5, isConnected: true, faction: null },
     ],
     activeEvents: [
       {

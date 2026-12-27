@@ -26,8 +26,8 @@ describe('scoring API', () => {
         gameId,
         eraNumber: 2,
         scores: [
-          { playerId: nora, playerName: 'Nora', score: 12 },
-          { playerId: eli, playerName: 'Eli', score: 8 },
+          { playerId: nora, playerName: 'Nora', objectiveMarks: 2 },
+          { playerId: eli, playerName: 'Eli', objectiveMarks: 1 },
         ],
       }),
     )
@@ -36,7 +36,7 @@ describe('scoring API', () => {
 
     expect(view.gameId).toBe(gameId)
     expect(view.scores).toHaveLength(2)
-    expect(view.scores[0]).toEqual({ playerId: nora, playerName: 'Nora', score: 12 })
+    expect(view.scores[0]).toEqual({ playerId: nora, playerName: 'Nora', objectiveMarks: 2 })
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
     expect(url).toBe(`https://api.example.test/api/v1/games/${gameId}/scores`)
     expect(init.method).toBe('GET')
@@ -44,22 +44,22 @@ describe('scoring API', () => {
 
   it('rejects a faction outside the contract instead of showing it', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse(200, { gameId, eraNumber: 2, scores: [{ playerId: nora, playerName: 'Nora', score: 12, faction: 'PIRATES' }] }),
+      jsonResponse(200, { gameId, eraNumber: 2, scores: [{ playerId: nora, playerName: 'Nora', objectiveMarks: 2, faction: 'PIRATES' }] }),
     )
 
     await expect(getScores(fetchMock, apiBaseUrl, gameId)).rejects.toThrow(/does not match its contract/i)
   })
 
-  it('reads score history with entitled reasons only', async () => {
+  it('reads public marks by era and seat', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse(200, {
         gameId,
-        history: [
+        objectiveMarkHistory: [
           {
             eraNumber: 1,
-            deltas: [
-              { playerId: nora, pointsDelta: 4, reason: 'EVENT_RESOLVED_AS_WRITTEN' },
-              { playerId: eli, pointsDelta: -2 },
+            marks: [
+              { playerId: nora, delta: 1, total: 1 },
+              { playerId: eli, delta: 0, total: 0 },
             ],
           },
         ],
@@ -68,9 +68,10 @@ describe('scoring API', () => {
 
     const view = await getScoresHistory(fetchMock, apiBaseUrl, gameId)
 
-    expect(view.history).toHaveLength(1)
-    expect(view.history[0]?.deltas[0]?.reason).toBe('EVENT_RESOLVED_AS_WRITTEN')
-    expect(view.history[0]?.deltas[1]?.reason).toBeUndefined()
+    expect(view.objectiveMarkHistory).toEqual([{ eraNumber: 1, marks: [
+      { playerId: nora, delta: 1, total: 1 },
+      { playerId: eli, delta: 0, total: 0 },
+    ] }])
   })
 
   it('rejects without a network call when the game reference is blank', async () => {

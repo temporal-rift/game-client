@@ -9,19 +9,16 @@ const complete: Extract<ResultsView, { kind: 'complete' }> = {
   gameId: 'game-1',
   endReason: 'WIN_CONDITION_MET',
   winners: [
-    { playerId: 'p-1', playerName: 'Nora', score: 20, isWinner: true, faction: 'PROPHETS', winType: 'SCORE_THRESHOLD' },
-    { playerId: 'p-2', playerName: 'Eli', score: 14, isWinner: true, faction: 'ERASERS', winType: 'FACTION_OBJECTIVE' },
+    { playerId: 'p-1', playerName: 'Nora', objectiveMarks: 20, isWinner: true, faction: 'PROPHETS', winType: null },
+    { playerId: 'p-2', playerName: 'Eli', objectiveMarks: 14, isWinner: true, faction: 'ERASERS', winType: null },
   ],
   scores: [
-    { playerId: 'p-1', playerName: 'Nora', score: 20, isWinner: true, faction: 'PROPHETS', winType: 'SCORE_THRESHOLD' },
-    { playerId: 'p-2', playerName: 'Eli', score: 14, isWinner: true, faction: 'ERASERS', winType: 'FACTION_OBJECTIVE' },
-    { playerId: 'p-3', playerName: 'You', score: 12, isWinner: false, faction: 'WEAVERS', winType: null },
+    { playerId: 'p-1', playerName: 'Nora', objectiveMarks: 20, isWinner: true, faction: 'PROPHETS', winType: null },
+    { playerId: 'p-2', playerName: 'Eli', objectiveMarks: 14, isWinner: true, faction: 'ERASERS', winType: null },
+    { playerId: 'p-3', playerName: 'You', objectiveMarks: 12, isWinner: false, faction: 'WEAVERS', winType: null },
   ],
   isRevealed: true,
-  explanations: [
-    { playerId: 'p-3', playerName: 'You', eraNumber: 1, pointsDelta: 4, reason: 'EVENT_RESOLVED_AS_WRITTEN', isOwn: true },
-    { playerId: 'p-1', playerName: 'Nora', eraNumber: 1, pointsDelta: 2, reason: null, isOwn: false },
-  ],
+
 }
 
 describe('ResultsPanel', () => {
@@ -40,7 +37,7 @@ describe('ResultsPanel', () => {
     render(<ResultsPanel view={complete} ownPlayerId="p-3" error="Could not reach the server." isRefreshing={false} onRefresh={() => {}} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Could not reach the server.')
     expect(screen.getByRole('list', { name: 'Winners' })).toHaveTextContent('Nora')
-    expect(screen.getByRole('list', { name: 'Final scores' })).toHaveTextContent('12 points')
+    expect(screen.getByRole('list', { name: 'Final scores' })).toHaveTextContent('12 marks')
   })
 
   it('displays every shared normal winner, the ending cause and final scores', () => {
@@ -50,17 +47,15 @@ describe('ResultsPanel', () => {
     expect(screen.getByText('Victory')).toBeInTheDocument()
     const winners = screen.getByRole('list', { name: 'Winners' })
     expect(winners.textContent).toContain('Nora')
-    expect(winners.textContent).toContain('reached the score threshold')
     expect(winners.textContent).toContain('Eli')
-    expect(winners.textContent).toContain('completed their faction objective')
-    expect(screen.getByRole('list', { name: 'Final scores' }).textContent).toContain('12 points')
+    expect(screen.getByRole('list', { name: 'Final scores' }).textContent).toContain('12 marks')
   })
 
   it('uses the published special winner set rather than score order', () => {
     const collapsed: ResultsView = {
       ...complete,
       endReason: 'TIMELINE_COLLAPSED',
-      winners: [{ playerId: 'p-3', playerName: 'You', score: 6, isWinner: true, faction: 'ACTIVISTS', winType: null }],
+      winners: [{ playerId: 'p-3', playerName: 'You', objectiveMarks: 6, isWinner: true, faction: 'ACTIVISTS', winType: null }],
     }
     render(<ResultsPanel view={collapsed} ownPlayerId="p-3" error={null} isRefreshing={false} onRefresh={() => {}} />)
 
@@ -97,7 +92,7 @@ describe('ResultsPanel', () => {
     render(<ResultsPanel view={unrevealed} ownPlayerId="p-3" error={null} isRefreshing={false} onRefresh={() => {}} />)
 
     expect(screen.getByText(/hidden until the recorded reveal/i)).toBeInTheDocument()
-    expect(screen.getByText(/withheld to protect hidden information/i)).toBeInTheDocument()
+    expect(screen.queryByText('Score explanations')).toBeNull()
     expect(document.body.textContent).not.toContain('PROPHETS')
   })
 
@@ -119,21 +114,10 @@ describe('ResultsPanel', () => {
   it('explains a last-player-standing win', () => {
     const view: Extract<ResultsView, { kind: 'complete' }> = {
       ...complete,
-      winners: [{ playerId: 'p-3', playerName: 'You', score: 7, isWinner: true, faction: 'WEAVERS', winType: 'LAST_PLAYER_STANDING' }],
+      winners: [{ playerId: 'p-3', playerName: 'You', objectiveMarks: 7, isWinner: true, faction: 'WEAVERS', winType: 'LAST_PLAYER_STANDING' }],
     }
     render(<ResultsPanel view={view} ownPlayerId="p-3" error={null} isRefreshing={false} onRefresh={() => {}} />)
 
     expect(screen.getByRole('list', { name: 'Winners' }).textContent).toContain('last player standing — everyone else left')
-  })
-
-  it('uses player-facing text for the Mimic concealment score reason', () => {
-    const view: Extract<ResultsView, { kind: 'complete' }> = {
-      ...complete,
-      explanations: [{ playerId: 'p-1', playerName: 'Nora', eraNumber: 3, pointsDelta: 6, reason: 'MIMIC_NEVER_TRACED', isOwn: false }],
-    }
-    render(<ResultsPanel view={view} ownPlayerId="p-3" error={null} isRefreshing={false} onRefresh={() => {}} />)
-
-    expect(screen.getByText(/Mimic was never traced/)).toBeInTheDocument()
-    expect(screen.queryByText('MIMIC_NEVER_TRACED')).not.toBeInTheDocument()
   })
 })

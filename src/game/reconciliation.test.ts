@@ -59,30 +59,22 @@ describe('hasAcceptedSubmission', () => {
 
   it('finds an accepted hand selection by era and kind alone', () => {
     const state = gameState({
-      mySubmissions: [{ eraNumber: 1, roundNumber: null, window: 'HAND_SELECTION', status: 'ACCEPTED' }],
+      mySubmissions: [{ eraNumber: 1, window: 'HAND_SELECTION', status: 'ACCEPTED' }],
     })
     expect(hasAcceptedSubmission(state, { eraNumber: 1, window: 'HAND_SELECTION' })).toBe(true)
     expect(hasAcceptedSubmission(state, { eraNumber: 2, window: 'HAND_SELECTION' })).toBe(false)
   })
 
-  it('scopes an ordinary action submission to its round', () => {
-    const state = gameState({
-      mySubmissions: [{ eraNumber: 1, roundNumber: 2, window: 'ACTION', choice: 'PASS', status: 'ACCEPTED' }],
-    })
-    expect(hasAcceptedSubmission(state, { eraNumber: 1, window: 'ACTION', roundNumber: 2 })).toBe(true)
-    expect(hasAcceptedSubmission(state, { eraNumber: 1, window: 'ACTION', roundNumber: 1 })).toBe(false)
-  })
-
   it('never matches another kind at the same coordinate', () => {
     const state = gameState({
-      mySubmissions: [{ eraNumber: 1, roundNumber: null, window: 'DECLARATION', status: 'ACCEPTED' }],
+      mySubmissions: [{ eraNumber: 1, window: 'DECLARATION', status: 'ACCEPTED' }],
     })
     expect(hasAcceptedSubmission(state, { eraNumber: 1, window: 'PARADOX_RESOLUTION' })).toBe(false)
   })
 
   it('recovers a paradox-resolution pass by window and era', () => {
     const state = gameState({
-      mySubmissions: [{ eraNumber: 1, roundNumber: null, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }],
+      mySubmissions: [{ eraNumber: 1, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }],
     })
     expect(hasAcceptedSubmission(state, { eraNumber: 1, window: 'PARADOX_RESOLUTION' })).toBe(true)
     expect(hasAcceptedSubmission(state, { eraNumber: 2, window: 'PARADOX_RESOLUTION' })).toBe(false)

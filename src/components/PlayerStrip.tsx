@@ -3,7 +3,6 @@ import type { TargetMode } from '../action/actionRules'
 import { isPlayerChosen, targetsPlayers } from '../action/actionTargeting'
 import type { OpponentOption } from '../action/actionView'
 import type { BoardPlayer } from '../board/boardView'
-import { formatMatchPoints } from '../game/matchPoints'
 import { DeclarationObservation, ExposeObservation } from './BoardKnowledge'
 
 /** Present only while the selected card or special targets players. */
@@ -37,12 +36,9 @@ function PlayerContent({ player, note }: { readonly player: BoardPlayer; readonl
         <small>{note ? `${seatLabel(player)} · ${note}` : seatLabel(player)}</small>
         {player.roundReady !== undefined && <small>{player.roundReady ? 'Committed' : 'Choosing'}</small>}
       </span>
-      <span className={player.matchPoints ? 'player-score has-match-points' : 'player-score'}>
-        <strong>{player.objectiveMode ? player.objectiveMarks ?? '–' : player.score}</strong>
-        <small>{player.objectiveMode ? 'Marks' : 'Points'}</small>
-        {player.matchPoints && (
-          <small className="player-match-points">{formatMatchPoints(player.matchPoints)} match points · Place {player.place}</small>
-        )}
+      <span className="player-score">
+        <strong>{player.objectiveMarks}</strong>
+        <small>Marks</small>
       </span>
     </>
   )

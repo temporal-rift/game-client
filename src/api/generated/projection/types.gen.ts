@@ -29,7 +29,7 @@ export type ForesightReservation = {
 };
 
 /**
- * Selects objective mode for the entire game. Omission preserves legacy victory rules.
+ * Objective marks are fixed at game start.
  */
 export type ObjectiveMarkRules = {
     maxEras: number;
@@ -139,22 +139,17 @@ export type ActiveEvent = {
 };
 
 export type PlayerInGame = {
-    objectiveMarks?: number;
+    objectiveMarks: number;
     playerId: string;
     /**
      * The player's name from the game's starting roster.
      */
     playerName?: string | null;
-    score: number;
     isConnected: boolean;
     /**
      * Null until FactionRevealed.
      */
     faction?: EnumsFaction | null;
-    /**
-     * The player's cumulative era-placement match points, public to every participant: 0/1 before the first era is placed. Present only under ERA_PLACEMENT; absent under TOTAL.
-     */
-    matchPoints?: MatchPointsMatchPoints;
 };
 
 export type ActionSummary = {
@@ -321,9 +316,9 @@ export type ExposeFact = {
     behaviorChanged: boolean;
 };
 
-export type SubmissionWindow = 'HAND_SELECTION' | 'DECLARATION' | 'ACTION' | 'PARADOX_RESOLUTION';
+export type SubmissionWindow = 'HAND_SELECTION' | 'DECLARATION' | 'PARADOX_RESOLUTION';
 
-export type SubmissionChoice = 'CARD' | 'SPECIAL' | 'PASS';
+export type SubmissionChoice = 'CARD' | 'PASS';
 
 /**
  * One of the caller's own accepted decisions. Declaration detail is already public in declarations and kept hand cards are myHand, so HAND_SELECTION and DECLARATION entries carry no choice or detail.
@@ -331,16 +326,12 @@ export type SubmissionChoice = 'CARD' | 'SPECIAL' | 'PASS';
 export type MySubmission = {
     eraNumber: number;
     /**
-     * Action round for ACTION entries; null for every other window.
-     */
-    roundNumber?: number | null;
-    /**
      * The decision window this entry recovers.
      */
     window: SubmissionWindow;
     status: 'ACCEPTED';
     /**
-     * The caller's choice in the window: CARD, SPECIAL or PASS for ACTION entries; CARD or PASS for PARADOX_RESOLUTION entries; absent for every other window. A pass appears to other players only as a neutral skip.
+     * CARD or PASS for paradox resolution. Omitted for every other window.
      */
     choice?: SubmissionChoice;
     /**
@@ -348,17 +339,9 @@ export type MySubmission = {
      */
     card?: SubmittedCard;
     /**
-     * The caller's own submitted special; present only when choice is SPECIAL.
-     */
-    specialAction?: EnumsSpecialAction;
-    /**
-     * Every target the caller's own card or special named; absent for a pass and for a decision that named no target.
+     * The caller’s own paradox resolution targets. Omitted for a pass.
      */
     targets?: SubmissionTargets;
-    /**
-     * Caller-only. Present only on the caller's own ACTION entry whose specialAction is ANNIHILATE and whose Annihilate a chain protection blocked, so the target stayed eligible. No other player's response carries it.
-     */
-    effect?: 'BLOCKED_BY_CHAIN_PROTECTION';
 };
 
 export type SubmittedCard = {
@@ -372,16 +355,11 @@ export type SubmittedCard = {
 };
 
 /**
- * The targets of an accepted card or special, in the target mode that decision used; only the fields it named are present. sourceEventId/sourceOutcomeId carry a Thread's current-era anchor or a Swing's source outcome.
+ * Event and outcome named by the reactive card.
  */
 export type SubmissionTargets = {
     targetEventId?: string;
-    targetEventIds?: Array<string>;
     targetOutcomeId?: string;
-    sourceEventId?: string;
-    sourceOutcomeId?: string;
-    targetPlayerId?: string;
-    targetPlayerIds?: Array<string>;
 };
 
 export type EligibleResolutionCard = {
@@ -411,7 +389,7 @@ export type SpecialActionAvailability = {
     foresightModes?: Array<ForesightModeForesightMode>;
     specialAction: EnumsSpecialAction;
     /**
-     * Whether the special can be used in the current action round. Advisory only; submitAction remains authoritative.
+     * Whether the special can be used in the current action round. The server validates the submitted plan.
      */
     isAvailableThisRound: boolean;
     /**
@@ -420,49 +398,18 @@ export type SpecialActionAvailability = {
     unavailableReason?: EnumsSpecialActionUnavailableReason | null;
 };
 
-/**
- * The caller's own cumulative progress toward their faction objective, computed by the owning projection from consumed events. Scoped to the caller alone: no other player's counts, secret picks, or streak state is ever included. Absent until the owner computes it and while the caller has no assigned faction. Thresholds are owner-populated from the effective rules configuration; clients SHALL use the transmitted threshold rather than hard-coding a constant.
- */
-export type ObjectiveProgress = {
-    /**
-     * The caller's assigned faction; mirrors myFaction when present.
-     */
-    faction: EnumsFaction;
-    /**
-     * Caller-scoped cumulative progress. ERASERS: outcomes the caller annihilated. PROPHETS: events resolved as written. REVISIONISTS: eras the caller's secret outcome won. WEAVERS: current chain links (mirrors the public chain length). ACTIVISTS: current consecutive eras with a correct declaration. A stalled declaration breaks that streak. The owner computes streaks server-side so clients never reconstruct them from history.
-     */
-    progressCount: number;
-    /**
-     * Progress count that satisfies the faction objective under the effective rules.
-     */
-    threshold: number;
-    /**
-     * True once progressCount has reached threshold at an era boundary.
-     */
-    objectiveMet: boolean;
-};
-
 export type GameWinner = {
     playerId: string;
     faction?: EnumsFaction | null;
     /**
-     * How this winner met the win condition. Present for every winner of a WIN_CONDITION_MET ending and absent for every other ending.
+     * Present only for the last remaining player after abandonment.
      */
-    winType?: 'SCORE_THRESHOLD' | 'FACTION_OBJECTIVE' | 'LAST_PLAYER_STANDING';
-    /**
-     * Every condition this winner met, ordered SCORE_THRESHOLD before FACTION_OBJECTIVE. Present exactly when winType is SCORE_THRESHOLD or FACTION_OBJECTIVE; absent for LAST_PLAYER_STANDING and every special ending.
-     */
-    winConditions?: Array<EnumsWinCondition>;
+    winType?: 'LAST_PLAYER_STANDING';
 };
 
 export type FinalScore = {
-    objectiveMarks?: number;
+    objectiveMarks: number;
     playerId: string;
-    score: number;
-    /**
-     * The player's final cumulative match points. Present only under ERA_PLACEMENT.
-     */
-    matchPoints?: MatchPointsMatchPoints;
 };
 
 /**
@@ -525,11 +472,11 @@ export type RoundSlotTarget = {
 };
 
 /**
- * In objective mode include each objective field when its source exists. Known empty private lists are empty arrays. Use banked totals independently of legacy scores, placement and objective progress.
+ * Include each private field when its source exists. Known empty private lists are empty arrays.
  */
 export type PlayerGameStateResponse = {
-    objectiveMarkRules?: ObjectiveMarkRules;
-    myObjectiveMarks?: number;
+    objectiveMarkRules: ObjectiveMarkRules;
+    myObjectiveMarks: number;
     /**
      * Only the caller's evaluations by era, even after the game ends.
      */
@@ -542,10 +489,6 @@ export type PlayerGameStateResponse = {
     weaverConnection?: WeaverConnection;
     gameId: string;
     eraNumber: number;
-    /**
-     * How this game is won, public to every participant. Present whenever the game's start fact carried it.
-     */
-    victory?: VictoryRulesVictoryRules;
     /**
      * Monotonic freshness marker for this game's projection. Clients SHALL use it only to detect staleness between polls of the same game (a larger value means a newer view) and SHALL NOT infer global or cross-topic event order from it. Absent until the owning service computes it; when absent, poll again rather than assuming the view is current.
      */
@@ -572,13 +515,12 @@ export type PlayerGameStateResponse = {
      * The caller's eligible declaration modes in the open declaration window. Present, possibly empty, only while declarationOpen is true; it never carries another participant's eligibility or faction.
      */
     myEligibleDeclarationModes?: Array<ActivistDeclarationMode>;
-    myScore: number;
     /**
      * The authenticated player's static set of three faction special actions. Empty until a faction is assigned. Per-round availability is reported separately by mySpecialAvailability.
      */
     mySpecialActions?: Array<EnumsSpecialAction>;
     /**
-     * The caller's own special-action availability for the current action round. Present only while the phase is ACTION_ROUND_1, ACTION_ROUND_2, or ACTION_ROUND_3 and the caller has an assigned faction; contains exactly that faction's three specials. Advisory only: submitAction remains authoritative, and target-dependent or timeline-service prerequisite checks are not represented. Never carries another participant's availability.
+     * The caller's own special-action availability for the current action round. Present only while the phase is ACTION_ROUND_1, ACTION_ROUND_2, or ACTION_ROUND_3 and the caller has an assigned faction; contains exactly that faction's three specials. Advisory only: submitRoundPlan remains authoritative, and target-dependent or timeline-service prerequisite checks are not represented. Never carries another participant's availability.
      */
     mySpecialAvailability?: [
         SpecialActionAvailability,
@@ -634,10 +576,7 @@ export type PlayerGameStateResponse = {
      * Public Expose outcomes for the current era: the exposed Round-1 signature and whether the target's behavior changed in Round 3. Contains no Round-3 signature.
      */
     exposeFacts?: Array<ExposeFact>;
-    /**
-     * Omitted for legacy producers. Absence indicates single-slot mode.
-     */
-    actionMode?: 'SINGLE_SLOT' | 'TWO_SLOT';
+    actionMode: 'TWO_SLOT';
     /**
      * Present only in the caller's two-slot action round.
      */
@@ -647,17 +586,13 @@ export type PlayerGameStateResponse = {
      */
     readyPlayerIds?: Array<string>;
     /**
-     * The caller's own accepted decisions (hand selection, declaration, action-round and paradox-resolution choices, including passes) with the caller's own card or special detail, for recovery after reload. Never includes another player's decisions, resolved or not.
+     * The caller's hand selection, declaration and paradox-resolution decisions. Recover the caller's action round separately from myRoundPlan.
      */
     mySubmissions?: Array<MySubmission>;
     /**
      * Remaining uses for the caller's own special actions, including per-era and game-wide budgets (for example Seal). Scoped to the caller alone; opponent availability is never exposed.
      */
     mySpecialBudgets?: Array<SpecialBudget>;
-    /**
-     * The caller's own progress toward their faction objective, including per-era and streak-based objectives that history alone cannot reconstruct. Scoped to the caller alone.
-     */
-    myObjectiveProgress?: ObjectiveProgress;
     result?: GameResult;
     /**
      * The current Weaver chain's status and link count, identical for every participant. Null when no chain has been created yet, or after the game has ended. Never includes any player-identifying field, before or after FactionRevealed.
@@ -680,16 +615,11 @@ export type PendingHandSelection = {
     /**
      * The authenticated player's private pending deal, ordered by dealSlot.
      */
-    cards: [
-        DealtHandCard,
-        DealtHandCard,
-        DealtHandCard,
-        DealtHandCard,
-        DealtHandCard,
-        DealtHandCard,
-        DealtHandCard
-    ];
-    requiredSelectionCount: 5;
+    cards: Array<DealtHandCard>;
+    /**
+     * Exact count from the owner's HandDealt event. Cannot exceed the offered card count.
+     */
+    requiredSelectionCount: number;
     expiresAt: string;
 };
 
@@ -751,24 +681,6 @@ export type ActionFamily = EnumsActionFamily;
 
 export type ParadoxType = EnumsParadoxType;
 
-export type WinCondition = EnumsWinCondition;
-
-export type MatchPoints = MatchPointsMatchPoints;
-
-export type VictoryRules = VictoryRulesVictoryRules;
-
-export type EraStanding = {
-    playerId: string;
-    /**
-     * The points the player scored in this era.
-     */
-    eraScore: number;
-    /**
-     * The match points this era awarded the player; tied players share their places' awards.
-     */
-    eraAward: MatchPointsMatchPoints;
-};
-
 export type ResolvedOutcome = {
     eventId: string;
     title: string;
@@ -785,7 +697,7 @@ export type GameHistoryEra = {
     /**
      * One row per original seat in seat order, including abandoned seats.
      */
-    objectiveMarks?: Array<ObjectiveMark>;
+    objectiveMarks: Array<ObjectiveMark>;
     eraNumber: number;
     /**
      * Resolved outcomes in the corresponding EventsDrawn reveal order.
@@ -800,10 +712,6 @@ export type GameHistoryEra = {
      * Cards dealt to the authenticated caller for this era. Always present; empty when the caller has no recorded hand for the era. Never contains another player's cards.
      */
     myHand: Array<DealtHandCard>;
-    /**
-     * The era's placement standings, public to every participant: one entry per player the game started with, in seat order. Present only under ERA_PLACEMENT; absent under TOTAL.
-     */
-    standings?: Array<EraStanding>;
 };
 
 export type GameHistoryResponse = {
@@ -853,38 +761,9 @@ export type EnumsSpecialAction = 'ANNIHILATE' | 'CORRUPT' | 'CASCADE' | 'FORESIG
 
 export type EnumsSpecialActionUnavailableReason = 'JAMMED' | 'DECLARATION_WINDOW_ONLY' | 'NOT_ELIGIBLE_THIS_ERA' | 'NOT_ELIGIBLE_THIS_ROUND' | 'GAME_BUDGET_EXHAUSTED' | 'ERA_BUDGET_EXHAUSTED';
 
-export type EnumsWinCondition = 'SCORE_THRESHOLD' | 'FACTION_OBJECTIVE';
-
 export type EventThemeEventTheme = 'POLITICS' | 'CONFLICT' | 'INFRASTRUCTURE' | 'KNOWLEDGE' | 'ANOMALY' | 'SURVIVAL';
 
 export type ForesightModeForesightMode = 'WRITE_AND_PREVIEW' | 'WRITE' | 'PREVIEW_ONLY' | 'RESERVE';
-
-/**
- * An exact, non-negative number of era-placement match points, written as a fraction in lowest terms. The denominator divides 60, because at most five seats share integer awards. Equal values have equal fields, so a tie is exact. Compare two values by cross-multiplication and never round them.
- */
-export type MatchPointsMatchPoints = {
-    numerator: number;
-    denominator: number;
-};
-
-/**
- * How the game is won, fixed for the life of the game from its effective rules. Under TOTAL each ending names its winners by its own rule (normal victory, Timeline Collapse, Timeline Stabilization), as before this field existed. Under ERA_PLACEMENT every era awards match points by placement, and the highest cumulative match points select the winners; ties share the win. Abandonment, last-player-standing and abnormal endings follow the same rules under both formats.
- */
-export type VictoryRulesVictoryRules = {
-    standingsFormat: 'TOTAL' | 'ERA_PLACEMENT';
-    /**
-     * Match points awarded to the first, second and later places of an era, non-increasing. Only eligible seats place: a seat that has not abandoned and scored above 0 in the era. They are ranked by era score, and a place past the end of this list awards 0. Seats tied on era score share the places they occupy, each receiving the mean of those places' awards: under [2, 1], two seats tied for second receive 1/2 each. Present only under ERA_PLACEMENT.
-     */
-    placementAwards?: Array<number>;
-    /**
-     * True when reaching the score threshold or a faction objective at an era boundary ends the game. Always false under ERA_PLACEMENT.
-     */
-    normalVictory: boolean;
-    /**
-     * Total score at or above which a player qualifies for normal victory. Present only when normalVictory is true.
-     */
-    winScoreThreshold?: number;
-};
 
 export type GetGameStateData = {
     body?: never;

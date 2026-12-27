@@ -91,7 +91,7 @@ describe('PrivateHand', () => {
     })
     const { rerender } = render(<PrivateHand hand={hand} handSelection={first} />)
 
-    expect(screen.getByRole('button', { name: 'Confirm five cards' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Confirm 5 cards' })).toBeDisabled()
     await userEvent.click(screen.getAllByRole('button', { name: /Offer · Push · Grade II/ })[0])
     expect(onToggleCard).toHaveBeenCalledWith('offer-5')
 
@@ -101,7 +101,7 @@ describe('PrivateHand', () => {
         handSelection={selection({ selectedCardInstanceIds: ['offer-1', 'offer-2', 'offer-3', 'offer-4', 'offer-5'], confirm: onConfirm })}
       />,
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm five cards' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm 5 cards' }))
     expect(onConfirm).toHaveBeenCalledOnce()
   })
 
@@ -135,6 +135,6 @@ describe('PrivateHand', () => {
 
     expect(screen.getByText('Your hand')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Hand selection' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Confirm five cards' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirm 5 cards' })).not.toBeInTheDocument()
   })
 })

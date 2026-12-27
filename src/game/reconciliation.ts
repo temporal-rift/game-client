@@ -41,8 +41,6 @@ export function backoffDelayMs(consecutiveFailures: number, options: BackoffOpti
 export interface SubmissionQuery {
   readonly eraNumber: number
   readonly window: SubmissionWindow
-  /** Required only for ACTION submissions, which are scoped to a round. */
-  readonly roundNumber?: number | null
 }
 
 /**
@@ -54,13 +52,7 @@ export function hasAcceptedSubmission(state: GameStateView | null, query: Submis
   if (!state) {
     return false
   }
-  return (state.mySubmissions ?? []).some((submission) => {
-    if (submission.window !== query.window || submission.eraNumber !== query.eraNumber) {
-      return false
-    }
-    if (query.roundNumber === undefined) {
-      return true
-    }
-    return submission.roundNumber === query.roundNumber
-  })
+  return (state.mySubmissions ?? []).some(
+    (submission) => submission.window === query.window && submission.eraNumber === query.eraNumber,
+  )
 }

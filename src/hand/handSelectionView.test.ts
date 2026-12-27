@@ -19,6 +19,18 @@ function stateBody(overrides: Partial<GameStateView> = {}): GameStateView {
 }
 
 describe('selectHandSelectionView', () => {
+  it.each([4, 5, 6])('uses the issued count of %i for the same deal size', (requiredSelectionCount) => {
+    const offer = stateBody().pendingHandSelection!
+    const state = stateBody({ pendingHandSelection: { ...offer, requiredSelectionCount } })
+    expect(selectHandSelectionView(state)).toMatchObject({ kind: 'open', requiredSelectionCount })
+  })
+
+  it.each([3, 7, 4.5])('rejects invalid selection count %i', (requiredSelectionCount) => {
+    const offer = stateBody().pendingHandSelection!
+    const state = stateBody({ pendingHandSelection: { ...offer, requiredSelectionCount } })
+    expect(selectHandSelectionView(state).kind).toBe('unavailable')
+  })
+
   it('exposes only the caller private seven-card offer in deal order', () => {
     const state = stateBody({
       pendingHandSelection: {
@@ -47,7 +59,7 @@ describe('selectHandSelectionView', () => {
 
   it('replaces the local offer with the server-accepted five-card hand after recovery', () => {
     const state = stateBody({
-      mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'HAND_SELECTION', status: 'ACCEPTED' }],
+      mySubmissions: [{ eraNumber: 2, window: 'HAND_SELECTION', status: 'ACCEPTED' }],
       myHand: Array.from({ length: 5 }, (_, index) => ({ cardInstanceId: `kept-${index + 1}`, cardType: 'SCAN', grade: 'I', isPlayableThisRound: true })),
     })
     const view = selectHandSelectionView(state)
@@ -56,7 +68,7 @@ describe('selectHandSelectionView', () => {
   })
 
   it('fails closed while an accepted hand is not yet available', () => {
-    const state = stateBody({ mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'HAND_SELECTION', status: 'ACCEPTED' }] })
+    const state = stateBody({ mySubmissions: [{ eraNumber: 2, window: 'HAND_SELECTION', status: 'ACCEPTED' }] })
     expect(selectHandSelectionView(state)).toEqual({ kind: 'unavailable', reason: 'Your accepted hand is being refreshed.' })
   })
 })

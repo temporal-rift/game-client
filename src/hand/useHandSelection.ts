@@ -23,6 +23,7 @@ export interface HandSelectionSession {
 }
 
 interface HandSelectionSubmission {
+  readonly requiredSelectionCount: number
   readonly gameId: string
   readonly eraNumber: number
   readonly cardInstanceIds: readonly string[]
@@ -42,7 +43,9 @@ export function useHandSelection({
   const [selectedCardInstanceIds, setSelectedCardInstanceIds] = useState<readonly string[]>([])
   const [submitPhase, setSubmitPhase] = useState<HandSelectionSubmitPhase>({ kind: 'idle' })
   const view = useMemo(() => selectHandSelectionView(gameState.state), [gameState.state])
-  const selectionKey = view.kind === 'open' ? `${view.gameId}:${view.eraNumber}:${view.cards.map((card) => card.cardInstanceId).join(':')}` : null
+  const selectionKey = view.kind === 'open'
+    ? [view.gameId, view.eraNumber, view.requiredSelectionCount, ...view.cards.map((card) => card.cardInstanceId)].join(':')
+    : null
   const selectionKeyRef = useRef(selectionKey)
   useLayoutEffect(() => {
     selectionKeyRef.current = selectionKey
@@ -67,8 +70,8 @@ export function useHandSelection({
   )
 
   const { mutateAsync: submit } = useMutation({
-    mutationFn: ({ gameId, eraNumber, cardInstanceIds }: HandSelectionSubmission) =>
-      submitHandSelection(fetchFn, apiBaseUrl, gameId, eraNumber, cardInstanceIds),
+    mutationFn: ({ gameId, eraNumber, cardInstanceIds, requiredSelectionCount }: HandSelectionSubmission) =>
+      submitHandSelection(fetchFn, apiBaseUrl, gameId, eraNumber, cardInstanceIds, requiredSelectionCount),
     onSuccess: async (_result, { selectionKey: submittedSelectionKey }) => {
       // A newer authoritative offer replaced the one this completion was for.
       if (selectionKeyRef.current !== submittedSelectionKey) return
@@ -97,7 +100,13 @@ export function useHandSelection({
   const confirm = useCallback(async (): Promise<void> => {
     if (view.kind !== 'open' || selectedCardInstanceIds.length !== view.requiredSelectionCount) return
     setSubmitPhase({ kind: 'submitting' })
-    await submit({ gameId: view.gameId, eraNumber: view.eraNumber, cardInstanceIds: selectedCardInstanceIds, selectionKey }).catch(
+    await submit({
+      gameId: view.gameId,
+      eraNumber: view.eraNumber,
+      cardInstanceIds: selectedCardInstanceIds,
+      requiredSelectionCount: view.requiredSelectionCount,
+      selectionKey,
+    }).catch(
       () => undefined,
     )
   }, [selectedCardInstanceIds, selectionKey, submit, view])

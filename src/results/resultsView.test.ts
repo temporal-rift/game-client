@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { GameStateView } from '../api/projection'
-import type { ScoresHistoryResponse, ScoresResponse } from '../api/scoring'
+import type { ScoresResponse } from '../api/scoring'
 import { baseGameState } from '../game/gameStateFixtures'
-import { scoreReasonLabel, selectResultsView } from './resultsView'
+import { selectResultsView } from './resultsView'
 
 function terminalState(overrides: Partial<GameStateView> = {}): GameStateView {
   return baseGameState(
@@ -13,17 +13,17 @@ function terminalState(overrides: Partial<GameStateView> = {}): GameStateView {
       phase: 'GAME_ENDED',
       roundNumber: null,
       myFaction: 'PROPHETS',
-      myScore: 12,
+      myObjectiveMarks: 12,
       result: {
         endReason: 'WIN_CONDITION_MET',
         winners: [
-          { playerId: 'p-1', faction: 'PROPHETS', winType: 'SCORE_THRESHOLD' },
-          { playerId: 'p-2', faction: 'ERASERS', winType: 'FACTION_OBJECTIVE' },
+          { playerId: 'p-1', faction: 'PROPHETS' },
+          { playerId: 'p-2', faction: 'ERASERS' },
         ],
         finalScores: [
-          { playerId: 'p-1', score: 20 },
-          { playerId: 'p-2', score: 20 },
-          { playerId: 'p-3', score: 12 },
+          { playerId: 'p-1', objectiveMarks: 20 },
+          { playerId: 'p-2', objectiveMarks: 20 },
+          { playerId: 'p-3', objectiveMarks: 12 },
         ],
         revealBoundary: 'FACTIONS_AND_SCORES_PUBLIC',
       },
@@ -31,9 +31,9 @@ function terminalState(overrides: Partial<GameStateView> = {}): GameStateView {
     },
     {
       players: [
-        { playerId: 'p-1', playerName: 'Nora', score: 20, isConnected: true, faction: 'PROPHETS' },
-        { playerId: 'p-2', playerName: 'Eli', score: 20, isConnected: true, faction: 'ERASERS' },
-        { playerId: 'p-3', playerName: 'You', score: 12, isConnected: true, faction: 'WEAVERS' },
+        { playerId: 'p-1', playerName: 'Nora', objectiveMarks: 20, isConnected: true, faction: 'PROPHETS' },
+        { playerId: 'p-2', playerName: 'Eli', objectiveMarks: 20, isConnected: true, faction: 'ERASERS' },
+        { playerId: 'p-3', playerName: 'You', objectiveMarks: 12, isConnected: true, faction: 'WEAVERS' },
       ],
     },
   )
@@ -43,33 +43,15 @@ const scores: ScoresResponse = {
   gameId: 'game-1',
   eraNumber: 3,
   scores: [
-    { playerId: 'p-1', playerName: 'Nora', score: 20, faction: 'PROPHETS' },
-    { playerId: 'p-2', playerName: 'Eli', score: 20, faction: 'ERASERS' },
-    { playerId: 'p-3', playerName: 'You', score: 12, faction: 'WEAVERS' },
-  ],
-}
-
-const history: ScoresHistoryResponse = {
-  gameId: 'game-1',
-  history: [
-    {
-      eraNumber: 1,
-      deltas: [
-        { playerId: 'p-3', pointsDelta: 4, reason: 'EVENT_RESOLVED_AS_WRITTEN' },
-        { playerId: 'p-1', pointsDelta: 2 },
-      ],
-    },
+    { playerId: 'p-1', playerName: 'Nora', objectiveMarks: 20, faction: 'PROPHETS' },
+    { playerId: 'p-2', playerName: 'Eli', objectiveMarks: 20, faction: 'ERASERS' },
+    { playerId: 'p-3', playerName: 'You', objectiveMarks: 12, faction: 'WEAVERS' },
   ],
 }
 
 describe('selectResultsView', () => {
-  it('uses readable text for the Mimic concealment score reason', () => {
-    expect(scoreReasonLabel('MIMIC_NEVER_TRACED')).toBe('Mimic was never traced')
-    expect(scoreReasonLabel('EVENT_RESOLVED_AS_WRITTEN')).toBe('EVENT_RESOLVED_AS_WRITTEN')
-  })
-
   it('shows every authoritative simultaneous winner with cause and final scores', () => {
-    const view = selectResultsView(terminalState(), scores, history, 'p-3')
+    const view = selectResultsView(terminalState(), scores)
 
     expect(view.kind).toBe('complete')
     if (view.kind !== 'complete') {
@@ -77,10 +59,10 @@ describe('selectResultsView', () => {
     }
     expect(view.endReason).toBe('WIN_CONDITION_MET')
     expect(view.winners.map((winner) => winner.playerId)).toEqual(['p-1', 'p-2'])
-    expect(view.winners.map((winner) => winner.winType)).toEqual(['SCORE_THRESHOLD', 'FACTION_OBJECTIVE'])
+    expect(view.winners.map((winner) => winner.winType)).toEqual([null, null])
     expect(view.scores.find((entry) => entry.playerId === 'p-3')?.winType).toBeNull()
     expect(view.scores).toHaveLength(3)
-    expect(view.scores.find((entry) => entry.playerId === 'p-1')?.score).toBe(20)
+    expect(view.scores.find((entry) => entry.playerId === 'p-1')?.objectiveMarks).toBe(20)
   })
 
   it('uses the published special winner set instead of faction guesses', () => {
@@ -89,13 +71,13 @@ describe('selectResultsView', () => {
         endReason: 'TIMELINE_COLLAPSED',
         winners: [{ playerId: 'p-3', faction: 'ACTIVISTS' }],
         finalScores: [
-          { playerId: 'p-1', score: 18 },
-          { playerId: 'p-3', score: 6 },
+          { playerId: 'p-1', objectiveMarks: 18 },
+          { playerId: 'p-3', objectiveMarks: 6 },
         ],
         revealBoundary: 'FACTIONS_AND_SCORES_PUBLIC',
       },
     })
-    const view = selectResultsView(collapsed, scores, history, 'p-3')
+    const view = selectResultsView(collapsed, scores)
 
     expect(view.kind).toBe('complete')
     if (view.kind !== 'complete') {
@@ -111,15 +93,15 @@ describe('selectResultsView', () => {
       result: {
         endReason: 'ALL_PLAYERS_ABANDONED',
         winners: [],
-        finalScores: [{ playerId: 'p-3', score: 12 }],
+        finalScores: [{ playerId: 'p-3', objectiveMarks: 12 }],
         revealBoundary: 'FACTIONS_AND_SCORES_PUBLIC',
       },
     })
-    const view = selectResultsView(abandoned, null, null, 'p-3')
+    const view = selectResultsView(abandoned, null)
 
     expect(view).toMatchObject({ kind: 'complete', endReason: 'ALL_PLAYERS_ABANDONED', winners: [] })
     if (view.kind === 'complete') {
-      expect(view.scores.find((entry) => entry.playerId === 'p-3')?.score).toBe(12)
+      expect(view.scores.find((entry) => entry.playerId === 'p-3')?.objectiveMarks).toBe(12)
     }
   })
 
@@ -128,11 +110,11 @@ describe('selectResultsView', () => {
       result: {
         endReason: 'DECK_EXHAUSTED',
         winners: [],
-        finalScores: [{ playerId: 'p-3', score: 12 }],
+        finalScores: [{ playerId: 'p-3', objectiveMarks: 12 }],
         revealBoundary: 'FACTIONS_AND_SCORES_PUBLIC',
       },
     })
-    const view = selectResultsView(abnormal, null, null, 'p-3')
+    const view = selectResultsView(abnormal, null)
 
     expect(view.kind).toBe('complete')
     if (view.kind !== 'complete') {
@@ -144,7 +126,7 @@ describe('selectResultsView', () => {
 
   it('waits with readiness while the terminal result is not yet complete', () => {
     const pending = terminalState({ result: undefined })
-    const view = selectResultsView(pending, null, null, 'p-3')
+    const view = selectResultsView(pending, null)
 
     expect(view).toMatchObject({ kind: 'waiting', gameId: 'game-1' })
   })
@@ -154,18 +136,18 @@ describe('selectResultsView', () => {
       result: {
         endReason: 'WIN_CONDITION_MET',
         winners: [
-          { playerId: 'p-1', faction: null, winType: 'SCORE_THRESHOLD' },
-          { playerId: 'p-2', faction: null, winType: 'SCORE_THRESHOLD' },
+          { playerId: 'p-1', faction: null },
+          { playerId: 'p-2', faction: null },
         ],
         finalScores: [
-          { playerId: 'p-1', score: 20 },
-          { playerId: 'p-2', score: 20 },
+          { playerId: 'p-1', objectiveMarks: 20 },
+          { playerId: 'p-2', objectiveMarks: 20 },
         ],
         // The contract publishes only the public boundary today; any other one must withhold.
         revealBoundary: 'WITHHELD' as never,
       },
     })
-    const view = selectResultsView(unrevealed, null, history, 'p-3')
+    const view = selectResultsView(unrevealed, null)
 
     expect(view.kind).toBe('complete')
     if (view.kind !== 'complete') {
@@ -173,26 +155,12 @@ describe('selectResultsView', () => {
     }
     expect(view.isRevealed).toBe(false)
     expect(view.winners.every((winner) => winner.faction === null)).toBe(true)
-    const opponent = view.explanations.find((entry) => entry.playerId === 'p-1')
-    expect(opponent?.reason).toBeNull()
-    expect(opponent?.isOwn).toBe(false)
-  })
-
-  it('keeps owner-private entitlement on explanations after the reveal', () => {
-    const view = selectResultsView(terminalState(), scores, history, 'p-3')
-
-    expect(view.kind).toBe('complete')
-    if (view.kind !== 'complete') {
-      return
-    }
-    const own = view.explanations.find((entry) => entry.playerId === 'p-3')
-    expect(own?.isOwn).toBe(true)
-    expect(own?.reason).toBe('EVENT_RESOLVED_AS_WRITTEN')
+    expect(view).not.toHaveProperty('explanations')
   })
 
   it('stays in the active state while the game has not ended', () => {
     const active = terminalState({ phase: 'ACTION_ROUND_2', result: undefined })
-    expect(selectResultsView(active, null, null, 'p-3')).toMatchObject({ kind: 'active' })
-    expect(selectResultsView(null, null, null, null)).toMatchObject({ kind: 'active' })
+    expect(selectResultsView(active, null)).toMatchObject({ kind: 'active' })
+    expect(selectResultsView(null, null)).toMatchObject({ kind: 'active' })
   })
 })

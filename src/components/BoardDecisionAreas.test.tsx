@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { DeclarationSession } from '../declaration/useDeclaration'
 import { BoardDecisionAreas } from './BoardDecisionAreas'
 
-const event = { eventId: 'event-1', title: 'Reactor ignition', carryOverState: 'FRESH' as const, outcomes: [{ outcomeId: 'outcome-1', description: 'Ignition succeeds' }] }
+const event = { eventId: 'event-1', title: 'Reactor ignition', carryOverState: 'FRESH' as const, outcomes: [{ outcomeId: 'outcome-1', description: 'Ignition succeeds', openingEligible: true }] }
 
 function declarationSession(): DeclarationSession {
   return {
