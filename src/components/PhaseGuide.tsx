@@ -25,11 +25,12 @@ function declarationGuideFor(declaration?: DeclarationSession | null): PhaseInst
 
 function handGuideFor(handSelection?: HandSelectionSession): PhaseInstructions {
   const title = 'Build your hand for this era'
-  const instruction = handSelection?.view.kind === 'accepted' || handSelection?.submitPhase.kind === 'submitted'
-    ? 'Your hand is confirmed. Wait for the other players to finish; you can use this time to read your faction abilities.'
-    : handSelection?.view.kind === 'open'
-      ? `Choose ${handSelection.view.requiredSelectionCount} of your ${handSelection.view.cards.length} cards, then confirm.`
-      : 'Wait for your private offer.'
+  let instruction = 'Wait for your private offer.'
+  if (handSelection?.view.kind === 'accepted' || handSelection?.submitPhase.kind === 'submitted') {
+    instruction = 'Your hand is confirmed. Wait for the other players to finish while you read your faction abilities.'
+  } else if (handSelection?.view.kind === 'open') {
+    instruction = `Choose ${handSelection.view.requiredSelectionCount} of your ${handSelection.view.cards.length} cards, then confirm.`
+  }
   const next = 'After everyone keeps a hand, Activists have an optional declaration opportunity before Round 1. If your selection time expires, the game selects your hand at random.'
   return { title, instruction, next }
 }

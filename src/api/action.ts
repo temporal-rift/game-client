@@ -15,7 +15,6 @@ import {
   selectHand as selectHandCall,
   submitRoundPlan as submitRoundPlanCall,
   type SubmitRoundPlanRequest,
-  type RoundSlotTarget,
   type RoundPlanCard,
   type RoundPlanSpecial,
   submitParadoxResolutionCard as submitParadoxResolutionCall,
@@ -81,7 +80,7 @@ export function isFaction(value: string | null | undefined): value is Faction {
 export type ActionCoordinates = Omit<RoundPlanCard, 'cardInstanceId'> &
   Omit<RoundPlanSpecial, 'specialAction'> & { targetPlayerIds?: string[] }
 
-export type { SubmitRoundPlanRequest, RoundSlotTarget }
+export type { SubmitRoundPlanRequest, RoundSlotTarget } from './generated/action'
 
 export async function submitRoundPlan(fetchFn: AuthenticatedFetchFn, apiBaseUrl: string, gameId: string, eraNumber: number, roundNumber: number, request: SubmitRoundPlanRequest) {
   const client = apiClientsFor(fetchFn, apiBaseUrl).action
