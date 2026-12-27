@@ -35,8 +35,8 @@ function phaseState(overrides: Partial<GameStateView> = {}): GameStateView {
     myFaction: 'ERASERS',
     myHand: [{ cardInstanceId: PUSH, cardType: 'PUSH', grade: 'II', isPlayableThisRound: false }],
     players: [
-      { playerId: ME, playerName: 'Ana', score: 4, isConnected: true },
-      { playerId: BO, playerName: 'Bo', score: 3, isConnected: true },
+      { playerId: ME, playerName: 'Ana', objectiveMarks: 4, isConnected: true },
+      { playerId: BO, playerName: 'Bo', objectiveMarks: 3, isConnected: true },
     ],
     activeEvents: [
       {
@@ -177,7 +177,6 @@ describe('resolving a paradox on the board', () => {
     const { body } = renderBoard({
       refreshed: acceptedState({
         eraNumber: 2,
-        roundNumber: null,
         window: 'PARADOX_RESOLUTION',
         choice: 'CARD',
         status: 'ACCEPTED',
@@ -206,7 +205,7 @@ describe('resolving a paradox on the board', () => {
   it('passes without spending a card and closes the controls for the phase', async () => {
     const user = userEvent.setup()
     const { body, fetchMock } = renderBoard({
-      refreshed: acceptedState({ eraNumber: 2, roundNumber: null, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }),
+      refreshed: acceptedState({ eraNumber: 2, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }),
     })
 
     await user.click(within(region()).getByRole('button', { name: 'Pass' }))
@@ -235,7 +234,7 @@ describe('resolving a paradox on the board', () => {
   it('shows a pass rejected because a choice was already submitted', async () => {
     const user = userEvent.setup()
     renderBoard({
-      refreshed: acceptedState({ eraNumber: 2, roundNumber: null, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }),
+      refreshed: acceptedState({ eraNumber: 2, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }),
       respond: () => problemResponse(409, '409-07'),
     })
 
@@ -264,7 +263,7 @@ describe('resolving a paradox on the board', () => {
   it('shows a choice whose response was lost as accepted, without an error or a retry', async () => {
     const user = userEvent.setup()
     const { fetchMock } = renderBoard({
-      refreshed: acceptedState({ eraNumber: 2, roundNumber: null, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }),
+      refreshed: acceptedState({ eraNumber: 2, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }),
       respond: () => Promise.reject(new TypeError('response lost')),
     })
 

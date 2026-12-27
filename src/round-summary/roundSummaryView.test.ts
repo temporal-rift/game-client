@@ -4,9 +4,9 @@ import { baseGameState as baseState } from '../game/gameStateFixtures'
 import { selectRoundSummaryView } from './roundSummaryView'
 
 const PLAYERS: PlayerInGame[] = [
-  { playerId: 'p-1', playerName: 'Nora', score: 8, isConnected: true, faction: null },
-  { playerId: 'p-2', playerName: 'Eli', score: 6, isConnected: true, faction: null },
-  { playerId: 'p-3', playerName: 'Mara', score: 5, isConnected: true, faction: null },
+  { playerId: 'p-1', playerName: 'Nora', objectiveMarks: 8, isConnected: true, faction: null },
+  { playerId: 'p-2', playerName: 'Eli', objectiveMarks: 6, isConnected: true, faction: null },
+  { playerId: 'p-3', playerName: 'Mara', objectiveMarks: 5, isConnected: true, faction: null },
 ]
 
 function summaryState(summaries: ActionSummary[] | null, players: PlayerInGame[] = PLAYERS) {

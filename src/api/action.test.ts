@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiProblemError } from './client'
 import {
   actionErrorMessage,
-  submitAction,
+  submitRoundPlan,
   submitDeclaration,
   submitHandSelection,
   submitParadoxResolution,
@@ -24,10 +24,6 @@ function problemResponse(status: number, code: string, detail: string): Response
   return new Response(JSON.stringify({ code, detail }), { status, headers: { 'Content-Type': 'application/problem+json' } })
 }
 
-function submitted(): Response {
-  return jsonResponse({ gameId, eraNumber: 2, roundNumber: 1, playerId, status: 'SUBMITTED', roundClosed: false }, 202)
-}
-
 function bodyOf(fetchFn: ReturnType<typeof vi.fn>): unknown {
   const [, init] = fetchFn.mock.calls[0] as [string, RequestInit]
   return JSON.parse(init.body as string)
@@ -36,98 +32,45 @@ function bodyOf(fetchFn: ReturnType<typeof vi.fn>): unknown {
 describe('submitHandSelection', () => {
   const kept = ['card-1', 'card-2', 'card-3', 'card-4', 'card-5'].map(uuid)
 
-  it('posts exactly five private card identities to the hand-selection endpoint', async () => {
+  it.each([4, 5, 6])('posts exactly %i private card identities to the hand-selection endpoint', async (count) => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ gameId, eraNumber: 2, playerId, status: 'SELECTED' }, 202))
 
-    await submitHandSelection(fetchFn, apiBaseUrl, gameId, 2, kept)
+    const ids = [...kept, uuid('card-6')].slice(0, count)
+    await submitHandSelection(fetchFn, apiBaseUrl, gameId, 2, ids, count)
 
     const [url] = fetchFn.mock.calls[0] as [string]
     expect(url).toBe(`https://api.example.test/api/v1/games/${gameId}/eras/2/hand-selection`)
-    expect(bodyOf(fetchFn)).toEqual({ keptCardInstanceIds: kept })
+    expect(bodyOf(fetchFn)).toEqual({ keptCardInstanceIds: ids })
   })
 
   it('does not submit an incomplete or duplicate selection', async () => {
     const fetchFn = vi.fn()
-    await expect(submitHandSelection(fetchFn, apiBaseUrl, gameId, 2, [kept[0], ...kept.slice(0, 4)])).rejects.toThrow(/exactly five different/i)
-    await expect(submitHandSelection(fetchFn, apiBaseUrl, gameId, 2, kept.slice(0, 4))).rejects.toThrow(/exactly five different/i)
+    await expect(submitHandSelection(fetchFn, apiBaseUrl, gameId, 2, [kept[0], ...kept.slice(0, 4)], 5)).rejects.toThrow(/different cards/i)
+    await expect(submitHandSelection(fetchFn, apiBaseUrl, gameId, 2, kept.slice(0, 4), 5)).rejects.toThrow(/different cards/i)
     expect(fetchFn).not.toHaveBeenCalled()
   })
 })
 
-describe('submitAction', () => {
-  it('posts a card action with scalar event/outcome coordinates', async () => {
-    const fetchFn = vi.fn().mockResolvedValue(submitted())
-    await submitAction(fetchFn, apiBaseUrl, gameId, 2, 1, {
-      actionType: 'CARD',
-      cardInstanceId: card,
-      targetEventId: eventId,
-      targetOutcomeId: outcomeId,
-    })
-    const [url, init] = fetchFn.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe(`https://api.example.test/api/v1/games/${gameId}/eras/2/rounds/1/actions`)
-    expect(init.method).toBe('POST')
-    expect(bodyOf(fetchFn)).toEqual({ actionType: 'CARD', cardInstanceId: card, targetEventId: eventId, targetOutcomeId: outcomeId })
+describe('submitRoundPlan', () => {
+  const planId = uuid('plan')
+  const cardSlot = { cardInstanceId: card, targetEventId: eventId, targetOutcomeId: outcomeId }
+  const special = { specialAction: 'OBSCURE' } as const
+
+  it.each([{ card: cardSlot }, { special }, { card: cardSlot, special }, {}])('locks a plan with %j', async (slots) => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ planId, status: 'LOCKED' }, 202))
+    const plan = { planId, ...slots }
+    await submitRoundPlan(fetchFn, apiBaseUrl, gameId, 2, 1, plan)
+    expect(bodyOf(fetchFn)).toEqual(plan)
   })
 
-  it('posts a Decoy action with only its disguise category and no target', async () => {
-    const fetchFn = vi.fn().mockResolvedValue(submitted())
-    await submitAction(fetchFn, apiBaseUrl, gameId, 2, 1, { actionType: 'CARD', cardInstanceId: card, disguiseCategory: 'DISRUPTION' })
-    expect(bodyOf(fetchFn)).toEqual({ actionType: 'CARD', cardInstanceId: card, disguiseCategory: 'DISRUPTION' })
+  it('preserves the server rejection code', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(problemResponse(422, '422-03', 'Invalid card target'))
+    await expect(submitRoundPlan(fetchFn, apiBaseUrl, gameId, 2, 1, { planId })).rejects.toMatchObject({ code: '422-03' })
   })
 
-  it('posts a grade III Scan naming all five events of the era', async () => {
-    const fetchFn = vi.fn().mockResolvedValue(submitted())
-    const targetEventIds = Array.from({ length: 5 }, () => crypto.randomUUID())
-    await submitAction(fetchFn, apiBaseUrl, gameId, 2, 1, { actionType: 'CARD', cardInstanceId: card, targetEventIds })
-    expect(bodyOf(fetchFn)).toEqual({ actionType: 'CARD', cardInstanceId: card, targetEventIds })
-  })
-
-  it('posts a no-target special with nothing but its name', async () => {
-    const fetchFn = vi.fn().mockResolvedValue(submitted())
-    await submitAction(fetchFn, apiBaseUrl, gameId, 2, 1, { actionType: 'SPECIAL', specialAction: 'OBSCURE' })
-    expect(bodyOf(fetchFn)).toEqual({ actionType: 'SPECIAL', specialAction: 'OBSCURE' })
-  })
-
-  it('posts a pass with no card, special or target', async () => {
-    const fetchFn = vi.fn().mockResolvedValue(submitted())
-    await submitAction(fetchFn, apiBaseUrl, gameId, 2, 1, { actionType: 'PASS' })
-    const [url] = fetchFn.mock.calls[0] as [string]
-    expect(url).toBe(`https://api.example.test/api/v1/games/${gameId}/eras/2/rounds/1/actions`)
-    expect(bodyOf(fetchFn)).toEqual({ actionType: 'PASS' })
-  })
-
-  it('posts Thread as an event/outcome target, never source fields', async () => {
-    const fetchFn = vi.fn().mockResolvedValue(submitted())
-    await submitAction(fetchFn, apiBaseUrl, gameId, 2, 1, {
-      actionType: 'SPECIAL',
-      specialAction: 'THREAD',
-      targetEventId: eventId,
-      targetOutcomeId: outcomeId,
-    })
-    expect(bodyOf(fetchFn)).toEqual({ actionType: 'SPECIAL', specialAction: 'THREAD', targetEventId: eventId, targetOutcomeId: outcomeId })
-  })
-
-  it('refuses a request the contract rejects before sending it', async () => {
-    const fetchFn = vi.fn()
-    await expect(
-      submitAction(fetchFn, apiBaseUrl, gameId, 2, 1, { actionType: 'CARD', cardInstanceId: 'card-1', targetEventId: eventId }),
-    ).rejects.toThrow(/does not match the game server's contract/i)
-    await expect(submitAction(fetchFn, apiBaseUrl, '  ', 2, 1, { actionType: 'SPECIAL', specialAction: 'OBSCURE' })).rejects.toThrow(
-      /game reference/i,
-    )
-    expect(fetchFn).not.toHaveBeenCalled()
-  })
-
-  it('throws ApiProblemError with the problem code on a rejection', async () => {
-    const fetchFn = vi.fn().mockResolvedValue(problemResponse(422, '422-03', 'Invalid target'))
-    const error = await submitAction(fetchFn, apiBaseUrl, gameId, 2, 1, {
-      actionType: 'CARD',
-      cardInstanceId: card,
-      targetEventId: eventId,
-      targetOutcomeId: outcomeId,
-    }).catch((e: unknown) => e)
-    expect(error).toBeInstanceOf(ApiProblemError)
-    expect((error as ApiProblemError).isCode('422-03')).toBe(true)
+  it('refuses a receipt for a different plan', async () => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ planId: uuid('other'), status: 'LOCKED' }, 202))
+    await expect(submitRoundPlan(fetchFn, apiBaseUrl, gameId, 2, 1, { planId })).rejects.toThrow(/different round plan/)
   })
 })
 
@@ -194,7 +137,7 @@ describe('actionErrorMessage', () => {
     ['422-06', /current game's era/i],
     ['422-10', /not eligible/i],
     ['422-08', /momentum is not eligible/i],
-    ['422-11', /five different cards/i],
+    ['422-11', /required number of different cards/i],
     ['422-09', /expose is not available/i],
     ['422-12', /card or special cannot be played in this round/i],
   ])('maps code %s to a player-safe message', (code, pattern) => {

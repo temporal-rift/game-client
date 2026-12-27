@@ -24,11 +24,22 @@ export const zEraObjectiveMarks = z.object({
     marks: z.array(zObjectiveMark).min(1)
 });
 
-export const zScoreDelta = z.object({
+export const zPlayerScore = z.object({
+    objectiveMarks: z.int().gte(0).lte(5),
     playerId: z.uuid(),
-    pointsDelta: z.int(),
-    reason: z.string().optional(),
-    suppressedBy: z.string().optional()
+    playerName: z.string(),
+    faction: zFaction.optional()
+});
+
+export const zScoresResponse = z.object({
+    gameId: z.uuid(),
+    eraNumber: z.int(),
+    scores: z.array(zPlayerScore).min(1)
+});
+
+export const zScoresHistoryResponse = z.object({
+    objectiveMarkHistory: z.array(zEraObjectiveMarks).max(5),
+    gameId: z.uuid()
 });
 
 export const zProblemDetail = z.object({
@@ -47,50 +58,6 @@ export const zProblemDetail = z.object({
     })).max(1000).optional()
 });
 
-/**
- * An exact, non-negative number of era-placement match points, written as a fraction in lowest terms. The denominator divides 60, because at most five seats share integer awards. Equal values have equal fields, so a tie is exact. Compare two values by cross-multiplication and never round them.
- */
-export const zMatchPointsMatchPoints = z.object({
-    numerator: z.int().gte(0),
-    denominator: z.int().gte(1).lte(60)
-});
-
-export const zPlayerScore = z.object({
-    objectiveMarks: z.int().gte(0).lte(5).optional(),
-    playerId: z.uuid(),
-    playerName: z.string(),
-    score: z.int(),
-    faction: zFaction.optional(),
-    matchPoints: zMatchPointsMatchPoints.optional()
-});
-
-export const zScoresResponse = z.object({
-    gameId: z.uuid(),
-    eraNumber: z.int(),
-    scores: z.array(zPlayerScore)
-});
-
-export const zMatchPoints = zMatchPointsMatchPoints;
-
-export const zEraStanding = z.object({
-    playerId: z.uuid(),
-    eraScore: z.int(),
-    eraAward: zMatchPointsMatchPoints,
-    matchPoints: zMatchPointsMatchPoints
-});
-
-export const zEraHistory = z.object({
-    eraNumber: z.int(),
-    deltas: z.array(zScoreDelta),
-    standings: z.array(zEraStanding).optional()
-});
-
-export const zScoresHistoryResponse = z.object({
-    objectiveMarkHistory: z.array(zEraObjectiveMarks).optional(),
-    gameId: z.uuid(),
-    history: z.array(zEraHistory)
-});
-
 export const zGetScoresPath = z.object({
     gameId: z.uuid()
 });
@@ -105,6 +72,6 @@ export const zGetScoresHistoryPath = z.object({
 });
 
 /**
- * Participant-scoped scoring history by era. Before final faction reveal, each participant receives their own entitled reasons while opponent entries omit faction-identifying reasons. After final faction reveal, permitted detailed reasons may be present for every participant.
+ * Banked eras for a game participant. No private commitments, targets or evaluation reasons are exposed, even after the final faction reveal.
  */
 export const zGetScoresHistoryResponse = zScoresHistoryResponse;

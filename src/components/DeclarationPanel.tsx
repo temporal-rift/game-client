@@ -43,10 +43,10 @@ function DeclarationTargets({ view, draft, hasSelectedMode, disabled, onSelectTa
                   aria-pressed={
                     draft.kind === 'declaration' && draft.targetOutcomeId === outcome.outcomeId
                   }
-                  disabled={disabled || (view.objectiveMode && outcome.openingEligible !== true)}
+                  disabled={disabled || outcome.openingEligible !== true}
                   onClick={() => onSelectTarget(event.eventId, outcome.outcomeId)}
                 >
-                  {outcome.description}{view.objectiveMode && outcome.openingWeight !== undefined && ` · Opening ${outcome.openingWeight}% · Qualifying gain: configured grade-I Push`}
+                  {outcome.description}{outcome.openingWeight !== undefined && ` · Opening ${outcome.openingWeight}% · Qualifying gain: configured grade-I Push`}
                 </button>
               </li>
             ))}
@@ -90,7 +90,7 @@ export function DeclarationPanel({
     return (
       <section aria-label="Declaration window">
         <h2>Declaration window</h2>
-        <output>You declined this declaration. Your ordinary Round 1 action is still available.</output>
+        <output>You declined this declaration. Both Round 1 slots remain open.</output>
         <p>{deadlineLabel(secondsRemaining)}</p>
       </section>
     )
@@ -105,8 +105,8 @@ export function DeclarationPanel({
   return (
     <section aria-label="Declaration window">
       <h2>Declaration window</h2>
-      <p>Declaring is optional and public. Back one outcome you want to win this era. {view.twoSlot ? 'Confirming fixes your Round 1 faction slot. You can still play a card in Round 1.' : 'Confirming uses your Round 1 action, so you will not play a card or another special in Round 1.'}</p>
-      {view.objectiveMode ? <p>At clean settlement, reach the opening weight plus the configured grade-I Push gain and make your own inward card contribution. Your card remains independently targeted. Momentum eligibility is based on your prior mark.</p> : <p>Your exact outcome must win for the declaration to score. A stalled or cascaded event cannot make it succeed this era.</p>}
+      <p>Declaring is optional and public. Back one outcome you want to win this era. Confirming fixes your Round 1 faction slot. You can still play a card in Round 1.</p>
+      <p>At clean settlement, reach the opening weight plus the configured grade-I Push gain and make your own inward card contribution. Your card remains independently targeted. Momentum eligibility is based on your prior mark.</p>
       <p>{deadlineLabel(secondsRemaining)}</p>
 
       <div className="declaration-steps">
@@ -136,14 +136,14 @@ export function DeclarationPanel({
 
         <section aria-live="polite" aria-atomic="true">
           <h3>3. Review and confirm</h3>
-          {complete && selectedEvent && selectedOutcome && selectedMode && <p className="declaration-review">{specialDisplayName(selectedMode)} · {selectedEvent.title} → {selectedOutcome.description}. {view.twoSlot ? 'This fixes your Round 1 faction slot.' : 'This uses your Round 1 action.'}</p>}
+          {complete && selectedEvent && selectedOutcome && selectedMode && <p className="declaration-review">{specialDisplayName(selectedMode)} · {selectedEvent.title} → {selectedOutcome.description}. This fixes your Round 1 faction slot.</p>}
           <button type="button" disabled={!complete || choiceLocked} onClick={onConfirm}>
             {isSubmitting ? 'Submitting…' : 'Confirm declaration'}
           </button>
           <button type="button" disabled={isSubmitting} onClick={onSkip}>
             {declineButtonLabel(submitPhase)}
           </button>
-          <p>Declining keeps your ordinary Round 1 action available. The phase can finish once its declaration decisions are complete.</p>
+          <p>Declining keeps both Round 1 slots available. The phase can finish once its declaration decisions are complete.</p>
           {draft.kind !== 'none' && (
             <button type="button" disabled={choiceLocked} onClick={onClearDraft}>
               Clear selection

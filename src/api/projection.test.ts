@@ -53,13 +53,13 @@ describe('getGameState', () => {
         paradoxOpen: true,
         paradoxes: [{ paradoxId, type: 'DEAD_HEAT', affectedEventId: uuid('event-1'), affectedOutcomeIds: [uuid('outcome-1')] }],
       },
-      mySubmissions: [{ eraNumber: 2, roundNumber: 2, window: 'ACTION', choice: 'CARD', status: 'ACCEPTED' }],
+      mySubmissions: [{ eraNumber: 2, window: 'HAND_SELECTION', status: 'ACCEPTED' }],
       mySpecialBudgets: [{ specialAction: 'SEAL', remainingUsesThisEra: 1, remainingUsesThisGame: 2 }],
       phase: 'GAME_ENDED',
       result: {
         endReason: 'ALL_PLAYERS_ABANDONED',
         winners: [],
-        finalScores: [{ playerId: uuid('player-1'), score: 12 }],
+        finalScores: [{ playerId: uuid('player-1'), objectiveMarks: 2 }],
         revealBoundary: 'FACTIONS_AND_SCORES_PUBLIC',
       },
     })

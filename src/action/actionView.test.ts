@@ -219,8 +219,8 @@ describe('selectActionRoundView', () => {
       {},
       {
         players: [
-          { playerId: 'me', playerName: 'Me', score: 1, isConnected: true, faction: null },
-          { playerId: 'them', playerName: 'Them', score: 2, isConnected: true, faction: null },
+          { playerId: 'me', playerName: 'Me', objectiveMarks: 1, isConnected: true, faction: null },
+          { playerId: 'them', playerName: 'Them', objectiveMarks: 2, isConnected: true, faction: null },
         ],
       },
     )
@@ -234,8 +234,8 @@ describe('selectActionRoundView', () => {
       {},
       {
         players: [
-          { playerId: 'me', playerName: null, score: 1, isConnected: true, faction: null },
-          { playerId: 'them', playerName: null, score: 2, isConnected: true, faction: null },
+          { playerId: 'me', playerName: null, objectiveMarks: 1, isConnected: true, faction: null },
+          { playerId: 'them', playerName: null, objectiveMarks: 2, isConnected: true, faction: null },
         ],
       },
     )
@@ -244,83 +244,20 @@ describe('selectActionRoundView', () => {
     expect(view.opponents).toEqual([{ playerId: 'them', playerName: 'Player 2', isConnected: true }])
   })
 
-  it('reflects hasSubmitted from an accepted ACTION submission for the current era/round', () => {
-    const state = baseState({ mySubmissions: [{ eraNumber: 2, roundNumber: 2, window: 'ACTION', choice: 'CARD', status: 'ACCEPTED' }] })
-    const view = selectActionRoundView(state)
-    if (view.kind !== 'open') throw new Error('expected open view')
-    expect(view.hasSubmitted).toBe(true)
+  it('recovers the caller’s locked plan after reconnect', () => {
+    const plan = { cardAvailable: false, specialAvailable: false, planId: 'plan' }
+    expect(selectActionRoundView(baseState({ myRoundPlan: plan }))).toMatchObject({ kind: 'open', hasSubmitted: true, plan })
   })
 
-  it('recovers an action-round pass after reload', () => {
-    const state = baseState({ mySubmissions: [{ eraNumber: 2, roundNumber: 2, window: 'ACTION', choice: 'PASS', status: 'ACCEPTED' }] })
-    const view = selectActionRoundView(state)
-    if (view.kind !== 'open') throw new Error('expected open view')
-    expect(view.hasSubmitted).toBe(true)
+  it('requires a private window or confirmation that the caller is ready', () => {
+    const state = baseState({ myRoundPlan: undefined, readyPlayerIds: ['p1'] })
+    expect(selectActionRoundView(state, 'p2').kind).toBe('unavailable')
+    expect(selectActionRoundView(state, 'p1')).toMatchObject({ hasSubmitted: true, submittedCount: 1 })
   })
 
-  it('describes the accepted card and its targets from game state', () => {
-    const state = baseState({
-      activeEvents: [
-        {
-          eventId: 'evt-1',
-          title: 'Reactor ignition',
-          carryOverState: 'FRESH',
-          outcomes: [
-            { outcomeId: 'out-1', description: 'Ignition succeeds', initialProbability: 50 },
-            { outcomeId: 'out-2', description: 'Ignition fails', initialProbability: 50 },
-          ],
-        },
-      ],
-      mySubmissions: [
-        {
-          eraNumber: 2,
-          roundNumber: 2,
-          window: 'ACTION',
-          choice: 'CARD',
-          status: 'ACCEPTED',
-          card: { cardInstanceId: 'card-1', cardType: 'SWING', grade: 'II' },
-          targets: { targetEventId: 'evt-1', sourceEventId: 'evt-1', sourceOutcomeId: 'out-1', targetOutcomeId: 'out-2' },
-        },
-      ],
-    })
-    const view = selectActionRoundView(state)
-    if (view.kind !== 'open') throw new Error('expected open view')
-    expect(view.acceptedDecision).toEqual({
-      summary: 'Swing · Grade II',
-      targets: ['Event: Reactor ignition', 'From: Ignition succeeds', 'To: Ignition fails'],
-    })
-  })
-
-  it('describes an accepted special, an accepted pass, and nothing before acceptance', () => {
-    const special = selectActionRoundView(
-      baseState(
-        {
-          players: [{ playerId: 'p-bo', playerName: 'Bo', score: 0, isConnected: true }],
-          mySubmissions: [
-            { eraNumber: 2, roundNumber: 2, window: 'ACTION', choice: 'SPECIAL', status: 'ACCEPTED', specialAction: 'CORRUPT', targets: { targetPlayerId: 'p-bo' } },
-          ],
-        },
-      ),
-      'me',
-    )
-    const pass = selectActionRoundView(baseState({ mySubmissions: [{ eraNumber: 2, roundNumber: 2, window: 'ACTION', choice: 'PASS', status: 'ACCEPTED' }] }))
-    const earlierRound = selectActionRoundView(baseState({ mySubmissions: [{ eraNumber: 2, roundNumber: 1, window: 'ACTION', choice: 'PASS', status: 'ACCEPTED' }] }))
-    if (special.kind !== 'open' || pass.kind !== 'open' || earlierRound.kind !== 'open') throw new Error('expected open views')
-    expect(special.acceptedDecision).toEqual({ summary: 'Corrupt', targets: ['Player: Bo'] })
-    expect(pass.acceptedDecision).toEqual({ summary: 'Pass', targets: [] })
-    expect(earlierRound.acceptedDecision).toBeNull()
-  })
-
-  it('projects progress and the action-round deadline without filling missing values', () => {
-    const state = baseState(
-      { phaseContext: { declarationOpen: false, paradoxOpen: false, actionRoundProgress: { submittedCount: 1, totalPlayers: 3, pendingPlayerIds: ['p2', 'p3'] } }, deadlines: { actionRoundExpiresAt: '2026-01-01T00:00:30Z' } },
-    )
-    const view = selectActionRoundView(state)
-    if (view.kind !== 'open') throw new Error('expected open view')
-    expect(view).toMatchObject({ submittedCount: 1, totalPlayers: 3, deadline: '2026-01-01T00:00:30Z' })
-
-    const missing = selectActionRoundView(baseState())
-    if (missing.kind !== 'open') throw new Error('expected open view')
-    expect(missing).toMatchObject({ submittedCount: null, totalPlayers: null, deadline: null })
+  it('projects readiness and the deadline independently', () => {
+    const deadline = '2026-01-01T00:00:30Z'
+    const state = baseState({ readyPlayerIds: ['p2'], deadlines: { actionRoundExpiresAt: deadline } })
+    expect(selectActionRoundView(state, 'p1')).toMatchObject({ submittedCount: 1, hasSubmitted: false, deadline })
   })
 })

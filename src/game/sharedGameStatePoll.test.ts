@@ -16,8 +16,9 @@ function gameStateResponse(overrides: Partial<GameStateView> = {}): Response {
     eraNumber: 1,
     phase: 'ACTION_ROUND_1',
     roundNumber: 1,
-    myScore: 0,
+    myObjectiveMarks: 0,
     mySpecialActions: [],
+    myRoundPlan: { cardAvailable: true, specialAvailable: true },
     mySubmissions: [],
     ...overrides,
   })

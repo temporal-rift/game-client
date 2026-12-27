@@ -51,9 +51,9 @@ function roundState(overrides: Partial<GameStateView> = {}): GameStateView {
       { cardInstanceId: SCAN, cardType: 'SCAN', grade: 'II', isPlayableThisRound: true },
     ],
     players: [
-      { playerId: ME, playerName: 'Ana', score: 4, isConnected: true },
-      { playerId: BO, playerName: 'Bo', score: 3, isConnected: true },
-      { playerId: CY, playerName: 'Cy', score: 2, isConnected: false },
+      { playerId: ME, playerName: 'Ana', objectiveMarks: 4, isConnected: true },
+      { playerId: BO, playerName: 'Bo', objectiveMarks: 3, isConnected: true },
+      { playerId: CY, playerName: 'Cy', objectiveMarks: 2, isConnected: false },
     ],
     activeEvents: [
       {
@@ -69,20 +69,22 @@ function roundState(overrides: Partial<GameStateView> = {}): GameStateView {
     ],
     phaseContext: { declarationOpen: false, paradoxOpen: false, actionRoundProgress: { submittedCount: 1, totalPlayers: 3, pendingPlayerIds: [ME, CY] } },
     mySubmissions: [],
+    myRoundPlan: { cardAvailable: true, specialAvailable: true },
+    readyPlayerIds: [BO],
     ...overrides,
   })
 }
 
-function acceptedState(submission: NonNullable<GameStateView['mySubmissions']>[number]): GameStateView {
+function acceptedState(slots: Partial<NonNullable<GameStateView['myRoundPlan']>>): GameStateView {
   return roundState({
     revision: 2,
-    phaseContext: { declarationOpen: false, paradoxOpen: false, actionRoundProgress: { submittedCount: 2, totalPlayers: 3, pendingPlayerIds: [CY] } },
-    mySubmissions: [submission],
+    readyPlayerIds: [ME, BO],
+    myRoundPlan: { cardAvailable: false, specialAvailable: false, planId: uuid('locked'), ...slots },
   })
 }
 
-function submittedResponse(): Response {
-  return new Response(JSON.stringify({ gameId: GAME, eraNumber: 1, roundNumber: 2, playerId: ME, status: 'SUBMITTED', roundClosed: false }), {
+function submittedResponse(planId: string): Response {
+  return new Response(JSON.stringify({ planId, status: 'LOCKED' }), {
     status: 202,
     headers: { 'Content-Type': 'application/json' },
   })
@@ -114,16 +116,16 @@ function Board({ initial, refreshed, fetchFn }: { readonly initial: GameStateVie
 function renderBoard({
   initial = roundState(),
   refreshed = initial,
-  respond = () => submittedResponse(),
+  respond,
 }: { initial?: GameStateView; refreshed?: GameStateView; respond?: () => Response | Promise<Response> } = {}) {
-  const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => respond())
+  const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => respond ? respond() : submittedResponse(JSON.parse(_init?.body as string).planId))
   renderWithQueries(<Board initial={initial} refreshed={refreshed} fetchFn={fetchMock as unknown as AuthenticatedFetchFn} />)
   return { fetchMock, body: (call = 0) => JSON.parse((fetchMock.mock.calls[call][1] as RequestInit).body as string) as unknown }
 }
 
-const actionRegion = () => screen.getByRole('region', { name: 'Your action' })
+const actionRegion = () => screen.getByRole('region', { name: 'Your round plan' })
 const handCard = (name: RegExp) => within(screen.getByRole('list', { name: 'Hand' })).getByRole('button', { name })
-const confirmButton = () => screen.getByRole('button', { name: 'Confirm action' })
+const confirmButton = () => screen.getByRole('button', { name: 'Commit round plan' })
 
 describe('playing an action on the board', () => {
   it('reserves an actor-only preview index with an independently targeted card', async () => {
@@ -367,7 +369,7 @@ describe('playing an action on the board', () => {
     await user.click(screen.getByRole('button', { name: 'Close cards & factions' }))
     expect(screen.getByRole('list', { name: 'Chosen targets' })).toHaveTextContent('From: Ignition succeeds')
     await user.click(confirmButton())
-    expect(body()).toEqual({ actionType: 'CARD', cardInstanceId: SWING, targetEventId: REACTOR, sourceOutcomeId: SUCCEEDS, targetOutcomeId: FAILS })
+    expect(body()).toEqual({ planId: expect.any(String), card: { cardInstanceId: SWING, targetEventId: REACTOR, sourceOutcomeId: SUCCEEDS, targetOutcomeId: FAILS } })
   })
 
   it('makes the board the action surface, labelled by era and round', () => {
@@ -378,22 +380,14 @@ describe('playing an action on the board', () => {
     expect(within(region).getByRole('list', { name: 'Hand' })).toBeInTheDocument()
     expect(within(region).getByRole('list', { name: 'Faction specials' })).toBeInTheDocument()
     expect(within(region).getByRole('button', { name: 'Pass' })).toBeEnabled()
-    expect(within(region).getByRole('button', { name: 'Confirm action' })).toBeDisabled()
+    expect(within(region).getByRole('button', { name: 'Commit round plan' })).toBeDisabled()
     expect(screen.queryByRole('group', { name: 'Choose a target' })).not.toBeInTheDocument()
   })
 
   it('submits a Swing with a source and a different target outcome chosen on the board', async () => {
     const user = userEvent.setup()
     const { body } = renderBoard({
-      refreshed: acceptedState({
-        eraNumber: 1,
-        roundNumber: 2,
-        window: 'ACTION',
-        choice: 'CARD',
-        status: 'ACCEPTED',
-        card: { cardInstanceId: SWING, cardType: 'SWING', grade: 'II' },
-        targets: { targetEventId: REACTOR, sourceOutcomeId: SUCCEEDS, targetOutcomeId: FAILS },
-      }),
+      refreshed: acceptedState({ card: { cardInstanceId: SWING, targetEventId: REACTOR, sourceOutcomeId: SUCCEEDS, targetOutcomeId: FAILS } }),
     })
 
     await user.click(handCard(/Swing/))
@@ -413,11 +407,11 @@ describe('playing an action on the board', () => {
     expect(screen.getByText('Grade II')).toBeInTheDocument()
     await user.click(confirmButton())
 
-    expect(body()).toEqual({ actionType: 'CARD', cardInstanceId: SWING, targetEventId: REACTOR, sourceOutcomeId: SUCCEEDS, targetOutcomeId: FAILS })
+    expect(body()).toEqual({ planId: expect.any(String), card: { cardInstanceId: SWING, targetEventId: REACTOR, sourceOutcomeId: SUCCEEDS, targetOutcomeId: FAILS } })
     expect(await screen.findByText('You have submitted')).toBeInTheDocument()
-    expect(screen.getByText(/Your action is submitted for this round\./)).toBeInTheDocument()
-    expect(screen.getByText('Swing · Grade II')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Confirm action' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Your round plan is locked\./)).toBeInTheDocument()
+    expect(screen.getByText('Card slot · Swing')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Commit round plan' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Hand' })).queryAllByRole('button')).toHaveLength(0)
   })
 
@@ -434,7 +428,7 @@ describe('playing an action on the board', () => {
     expect(screen.getByRole('list', { name: 'Chosen targets' })).toHaveTextContent('Player: Bo')
     await user.click(confirmButton())
 
-    expect(body()).toEqual({ actionType: 'SPECIAL', specialAction: 'CORRUPT', targetPlayerId: BO })
+    expect(body()).toEqual({ planId: expect.any(String), special: { specialAction: 'CORRUPT', targetPlayerId: BO } })
   })
 
   it('shows an unavailable card and special with their reasons and does not let them be selected', () => {
@@ -475,17 +469,17 @@ describe('playing an action on the board', () => {
 
   it('passes, then shows the caller as submitted with no further controls', async () => {
     const user = userEvent.setup()
-    const { body } = renderBoard({ refreshed: acceptedState({ eraNumber: 1, roundNumber: 2, window: 'ACTION', choice: 'PASS', status: 'ACCEPTED' }) })
+    const { body } = renderBoard({ refreshed: acceptedState({}) })
 
     await user.click(screen.getByRole('button', { name: 'Pass' }))
     expect(screen.getByText('You play no card or special this round.')).toBeInTheDocument()
     await user.click(confirmButton())
 
-    expect(body()).toEqual({ actionType: 'PASS' })
+    expect(body()).toEqual({ planId: expect.any(String) })
     expect(await screen.findByText('You have submitted')).toBeInTheDocument()
-    expect(screen.getByText(/Your action is submitted for this round\./)).toBeInTheDocument()
+    expect(screen.getByText(/Your round plan is locked\./)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pass' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Confirm action' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Commit round plan' })).not.toBeInTheDocument()
   })
 
   it('disables specials with a pending explanation until the server reports availability', () => {
@@ -526,14 +520,14 @@ describe('playing an action on the board', () => {
     await user.click(confirmButton())
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The round already closed.')
-    expect(screen.queryByRole('region', { name: 'Your action' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Your round plan' })).not.toBeInTheDocument()
     expect(screen.getByText('No decision window is open')).toBeInTheDocument()
   })
 
   it('shows a pass rejected as a duplicate alongside the recorded submission', async () => {
     const user = userEvent.setup()
     renderBoard({
-      refreshed: acceptedState({ eraNumber: 1, roundNumber: 2, window: 'ACTION', choice: 'SPECIAL', status: 'ACCEPTED', specialAction: 'CASCADE' }),
+      refreshed: acceptedState({ special: { specialAction: 'CASCADE' } }),
       respond: () => problemResponse(409, '409-02'),
     })
 
@@ -541,7 +535,7 @@ describe('playing an action on the board', () => {
     await user.click(confirmButton())
 
     expect(await screen.findByRole('alert')).toHaveTextContent('You already submitted for this round.')
-    expect(screen.getByText('Cascade', { selector: '.decision-name' })).toBeInTheDocument()
+    expect(screen.getByText('Faction slot · Cascade', { selector: '.decision-name' })).toBeInTheDocument()
     expect(screen.getByText('You have submitted')).toBeInTheDocument()
   })
 
@@ -564,15 +558,7 @@ describe('playing an action on the board', () => {
   it('shows the accepted action from game state after a lost response, without an error or a resubmission', async () => {
     const user = userEvent.setup()
     const { fetchMock } = renderBoard({
-      refreshed: acceptedState({
-        eraNumber: 1,
-        roundNumber: 2,
-        window: 'ACTION',
-        choice: 'CARD',
-        status: 'ACCEPTED',
-        card: { cardInstanceId: PUSH, cardType: 'PUSH', grade: 'II' },
-        targets: { targetEventId: HARBOUR, targetOutcomeId: PASSES },
-      }),
+      refreshed: acceptedState({ card: { cardInstanceId: PUSH, targetEventId: HARBOUR, targetOutcomeId: PASSES } }),
       respond: () => {
         throw new TypeError('network down')
       },
@@ -582,8 +568,8 @@ describe('playing an action on the board', () => {
     await user.click(within(screen.getByRole('list', { name: 'Harbour vote outcomes' })).getByRole('button', { name: /Vote passes/ }))
     await user.click(confirmButton())
 
-    expect(await screen.findByText('Push · Grade II')).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Submitted targets' })).toHaveTextContent('Outcome: Vote passes')
+    expect(await screen.findByText('Card slot · Push')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Card targets' })).toHaveTextContent('Outcome: Vote passes')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
   })
@@ -619,9 +605,9 @@ describe('playing an action on the board', () => {
   it('offers no action controls outside an action round', () => {
     renderBoard({ initial: roundState({ phase: 'PARADOX_RESOLUTION' }) })
 
-    expect(screen.queryByRole('region', { name: 'Your action' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Your round plan' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Hand' })).queryAllByRole('button')).toHaveLength(0)
     expect(screen.queryByRole('button', { name: 'Pass' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Confirm action' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Commit round plan' })).not.toBeInTheDocument()
   })
 })

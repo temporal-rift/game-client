@@ -8,36 +8,27 @@
  * the contract before it is sent, and each response after it arrives.
  */
 
-import * as z from 'zod'
 import { apiClientsFor, apiErrorMessage, callApi, invalidRequestError, type AuthenticatedFetchFn } from './client'
 import {
   declineDeclaration as declineDeclarationCall,
   recordActivistDeclaration as recordActivistDeclarationCall,
   selectHand as selectHandCall,
-  submitAction as submitActionCall,
   submitRoundPlan as submitRoundPlanCall,
   type SubmitRoundPlanRequest,
-  type RoundSlotTarget,
+  type RoundPlanCard,
   type RoundPlanSpecial,
   submitParadoxResolutionCard as submitParadoxResolutionCall,
   type ActivistDeclarationRequest,
   type ActivistDeclarationResponse,
-  type CardActionRequest,
   type EnumsSpecialAction as SpecialAction,
   type HandSelectionRequest,
   type HandSelectionResponse,
   type ParadoxResolutionCardRequest,
   type ParadoxResolutionCardResponse,
-  type PassActionRequest,
-  type SpecialActionRequest,
-  type SubmitActionResponse,
 } from './generated/action'
 import {
   zActivistDeclarationRequest,
-  zCardActionRequest,
   zEnumsSpecialAction,
-  zPassActionRequest,
-  zSpecialActionRequest,
 } from './generated/action/zod.gen'
 import { zFaction } from './generated/scoring/zod.gen'
 import { zEnumsCardCategory, zEnumsCardGrade, zEnumsCardType } from './generated/projection/zod.gen'
@@ -48,10 +39,7 @@ export type { AuthenticatedFetchFn } from './client'
 export type {
   ActivistDeclarationRequest,
   ActivistDeclarationResponse,
-  CardActionRequest,
   EnumsSpecialAction as SpecialAction,
-  PassActionRequest,
-  SpecialActionRequest,
 } from './generated/action'
 export type { ActivistDeclarationMode } from './generated/projection'
 export type { CardCategory, CardGrade, CardType } from './generated/projection'
@@ -88,10 +76,11 @@ export function isFaction(value: string | null | undefined): value is Faction {
  * card or special request carries. Exactly the fields relevant to the chosen
  * card/special's target mode are populated by the caller.
  */
-export type ActionCoordinates = Omit<CardActionRequest, 'actionType' | 'cardInstanceId'> &
-  Omit<SpecialActionRequest, 'actionType' | 'specialAction'> & { nullifyTargets?: RoundSlotTarget[] } & Pick<RoundPlanSpecial, 'foresightMode' | 'reservation'>
 
-export type { SubmitRoundPlanRequest, RoundSlotTarget }
+export type ActionCoordinates = Omit<RoundPlanCard, 'cardInstanceId'> &
+  Omit<RoundPlanSpecial, 'specialAction'> & { targetPlayerIds?: string[] }
+
+export type { SubmitRoundPlanRequest, RoundSlotTarget } from './generated/action'
 
 export async function submitRoundPlan(fetchFn: AuthenticatedFetchFn, apiBaseUrl: string, gameId: string, eraNumber: number, roundNumber: number, request: SubmitRoundPlanRequest) {
   const client = apiClientsFor(fetchFn, apiBaseUrl).action
@@ -100,45 +89,12 @@ export async function submitRoundPlan(fetchFn: AuthenticatedFetchFn, apiBaseUrl:
   return receipt
 }
 
-export type SubmitActionRequest = CardActionRequest | SpecialActionRequest | PassActionRequest
-
-// The generated operation validates only the discriminator of its polymorphic body, so the
-// wrapper checks the whole card, special or pass variant before sending it.
-const submitActionRequestSchema = z.union([zCardActionRequest, zSpecialActionRequest, zPassActionRequest])
-
-/**
- * Submits the authenticated player's single card, faction-special or pass
- * decision for an open action round. A lost response does not imply failure: recover
- * acceptance via game state before treating it as one.
- */
-export async function submitAction(
-  fetchFn: AuthenticatedFetchFn,
-  apiBaseUrl: string,
-  gameId: string,
-  eraNumber: number,
-  roundNumber: number,
-  request: SubmitActionRequest,
-): Promise<SubmitActionResponse> {
-  if (!gameId.trim()) {
-    throw new Error('A game reference is needed to submit an action.')
-  }
-  if (!submitActionRequestSchema.safeParse(request).success) {
-    throw invalidRequestError('submit the action')
-  }
-  const client = apiClientsFor(fetchFn, apiBaseUrl).action
-  return callApi('submit the action', () =>
-    submitActionCall({ client, path: { gameId, eraNumber, roundNumber }, body: request }),
-  )
-}
-
-type FiveCards = HandSelectionRequest['keptCardInstanceIds']
-
-function isFiveDistinctCards(ids: readonly string[]): ids is Readonly<FiveCards> {
-  return ids.length === 5 && new Set(ids).size === 5
+function isValidSelection(ids: string[], count: number): ids is HandSelectionRequest['keptCardInstanceIds'] {
+  return count >= 4 && count <= 6 && ids.length === count && new Set(ids).size === count
 }
 
 /**
- * Submits exactly five distinct caller-owned cards from the private pending
+ * Submits the requested number of distinct caller-owned cards from the private pending
  * deal. The server remains authoritative for deal ownership and expiry.
  */
 export async function submitHandSelection(
@@ -147,17 +103,18 @@ export async function submitHandSelection(
   gameId: string,
   eraNumber: number,
   keptCardInstanceIds: readonly string[],
+  requiredSelectionCount: number,
 ): Promise<HandSelectionResponse> {
   if (!gameId.trim()) {
     throw new Error('A game reference is needed to select a hand.')
   }
-  if (!isFiveDistinctCards(keptCardInstanceIds)) {
-    throw new Error('Choose exactly five different cards before confirming.')
+  const ids = [...keptCardInstanceIds]
+  if (!isValidSelection(ids, requiredSelectionCount)) {
+    throw new Error('Choose the required number of different cards before confirming.')
   }
   const client = apiClientsFor(fetchFn, apiBaseUrl).action
-  const [first, second, third, fourth, fifth] = keptCardInstanceIds
   return callApi('select the hand', () =>
-    selectHandCall({ client, path: { gameId, eraNumber }, body: { keptCardInstanceIds: [first, second, third, fourth, fifth] } }),
+    selectHandCall({ client, path: { gameId, eraNumber }, body: { keptCardInstanceIds: ids } }),
   )
 }
 
@@ -238,7 +195,7 @@ const ACTION_PROBLEM_MESSAGES: ReadonlyMap<string, string> = new Map(Object.entr
   '422-08': 'Momentum is not eligible this era. Choose Rally or wait for the window to close.',
   '422-09': 'Expose is not available this round, or that player cannot be exposed.',
   '422-10': 'That card is not eligible during this phase.',
-  '422-11': 'Choose five different cards from your offered hand.',
+  '422-11': 'Choose the required number of different cards from your offer.',
   '422-12': 'That card or special cannot be played in this round.',
 }))
 

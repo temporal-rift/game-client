@@ -21,7 +21,6 @@ export type {
   EligibleResolutionCard,
   GameHistoryResponse,
   GameResult,
-  MatchPoints,
   MySubmission,
   OpenParadox,
   ParadoxType,

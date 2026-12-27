@@ -14,7 +14,7 @@ const view: Extract<DeclarationView, { kind: 'open' }> = {
       eventId: 'event-1',
       title: 'Reactor ignition',
       carryOverState: 'FRESH',
-      outcomes: [{ outcomeId: 'outcome-1', description: 'Ignition succeeds' }],
+      outcomes: [{ outcomeId: 'outcome-1', description: 'Ignition succeeds', openingEligible: true }],
     },
   ],
 }
@@ -38,7 +38,7 @@ function renderPanel(overrides = {}) {
 
 describe('DeclarationPanel', () => {
   it('shows the qualifying weight and disables an ineligible objective branch', () => {
-    renderPanel({ view: { ...view, objectiveMode: true, activeEvents: [{ ...view.activeEvents[0], outcomes: [
+    renderPanel({ view: { ...view, activeEvents: [{ ...view.activeEvents[0], outcomes: [
       { outcomeId: 'outcome-1', description: 'Success', openingWeight: 40, openingEligible: true },
       { outcomeId: 'outcome-2', description: 'Erased', openingWeight: 0, openingEligible: false },
     ] }] }, draft: { kind: 'declaration', mode: 'RALLY', targetEventId: 'event-1', targetOutcomeId: 'outcome-1' } })

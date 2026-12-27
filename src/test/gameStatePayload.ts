@@ -11,8 +11,9 @@ export function gameStatePayload(overrides: Partial<GameStateView> = {}): GameSt
     gameId: uuid('game-1'),
     eraNumber: 2,
     phase: 'ACTION_ROUND_2',
-    myScore: 3,
-    victory: { standingsFormat: 'TOTAL', normalVictory: true, winScoreThreshold: 20 },
+    myObjectiveMarks: 3,
+    objectiveMarkRules: { maxEras: 5, maxMarksPerEra: 1 },
+    actionMode: 'TWO_SLOT',
     myHand: [],
     myRevealedIntel: [],
     activeEvents: [],
@@ -23,7 +24,7 @@ export function gameStatePayload(overrides: Partial<GameStateView> = {}): GameSt
 
 type DealtCard = NonNullable<GameStateView['pendingHandSelection']>['cards'][number]
 
-/** A seven-card pending deal, as the contract's fixed-length tuple. */
+/** A seven-card pending deal, for the standard rules. */
 export function sevenCardDeal(card: (slot: number) => DealtCard): NonNullable<GameStateView['pendingHandSelection']>['cards'] {
   const [first, second, third, fourth, fifth, sixth, seventh] = [1, 2, 3, 4, 5, 6, 7].map((slot) => card(slot))
   return [first, second, third, fourth, fifth, sixth, seventh]

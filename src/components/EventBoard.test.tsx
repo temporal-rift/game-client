@@ -51,12 +51,12 @@ describe('EventBoard', () => {
     expect(screen.getByText('Bands from round 1')).toBeInTheDocument()
   })
 
-  it('shows an unknown band and no age where none is published, never a number', () => {
+  it('shows an unknown band and no age where none is published, only the printed probability', () => {
     boardEvents()
 
     const outcomes = screen.getByRole('list', { name: 'Unobserved Event outcomes' })
     expect(outcomes).toHaveTextContent('Unknown')
-    expect(outcomes).not.toHaveTextContent(/\d/)
+    expect(outcomes).toHaveTextContent(/^Unobserved branchPrinted 100%Unknown$/)
     expect(screen.queryByText('No public bands yet')).not.toBeInTheDocument()
   })
 

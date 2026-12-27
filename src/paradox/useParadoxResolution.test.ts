@@ -76,7 +76,7 @@ describe('useParadoxResolution', () => {
     })
     const accepted = paradoxState({
       revision: 2,
-      mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'PARADOX_RESOLUTION', choice: 'CARD', status: 'ACCEPTED' }],
+      mySubmissions: [{ eraNumber: 2, window: 'PARADOX_RESOLUTION', choice: 'CARD', status: 'ACCEPTED' }],
     })
     const gameState = createGameStateSession({ state: paradoxState(), refresh: async () => accepted })
     const { result } = renderHookWithQueries(() => useParadoxResolution({ apiBaseUrl: 'https://api.example.test', fetchFn, gameState }))
@@ -105,7 +105,7 @@ describe('useParadoxResolution', () => {
     const fetchFn = server(async () => json({ gameId: GAME, eraNumber: 2, playerId: uuid('player-1'), status: 'SUBMITTED' }, 202))
     const accepted = paradoxState({
       revision: 2,
-      mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }],
+      mySubmissions: [{ eraNumber: 2, window: 'PARADOX_RESOLUTION', choice: 'PASS', status: 'ACCEPTED' }],
     })
     const gameState = createGameStateSession({ state: paradoxState(), refresh: async () => accepted })
     const { result } = renderHookWithQueries(() => useParadoxResolution({ apiBaseUrl: 'https://api.example.test', fetchFn, gameState }))
@@ -141,7 +141,7 @@ describe('useParadoxResolution', () => {
     const fetchFn = server(async () => json({ code: '409-07', detail: 'already submitted' }, 409))
     const accepted = paradoxState({
       revision: 2,
-      mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'PARADOX_RESOLUTION', choice: 'CARD', status: 'ACCEPTED' }],
+      mySubmissions: [{ eraNumber: 2, window: 'PARADOX_RESOLUTION', choice: 'CARD', status: 'ACCEPTED' }],
     })
     const gameState = createGameStateSession({ state: paradoxState(), refresh: async () => accepted })
     const { result } = renderHookWithQueries(() => useParadoxResolution({ apiBaseUrl: 'https://api.example.test', fetchFn, gameState }))
@@ -207,7 +207,7 @@ describe('useParadoxResolution', () => {
       refresh.resolve(
         paradoxState({
           revision: 2,
-          mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'PARADOX_RESOLUTION', choice: 'CARD', status: 'ACCEPTED' }],
+          mySubmissions: [{ eraNumber: 2, window: 'PARADOX_RESOLUTION', choice: 'CARD', status: 'ACCEPTED' }],
         }),
       )
       await refresh.promise

@@ -17,8 +17,8 @@ const ACTIVE_EVENTS: ActiveEvent[] = [
 ]
 
 const PLAYERS: PlayerInGame[] = [
-  { playerId: 'p-1', playerName: 'Nora', score: 8, isConnected: true, faction: null },
-  { playerId: 'p-2', playerName: 'Eli', score: 6, isConnected: true, faction: null },
+  { playerId: 'p-1', playerName: 'Nora', objectiveMarks: 8, isConnected: true, faction: null },
+  { playerId: 'p-2', playerName: 'Eli', objectiveMarks: 6, isConnected: true, faction: null },
 ]
 
 describe('selectKnowledgeView', () => {

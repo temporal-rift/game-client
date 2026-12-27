@@ -32,6 +32,25 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe('useHandSelection', () => {
+  it.each([[5, 4], [9, 6]])('selects from %i cards and submits exactly %i including the last slot', async (size, keep) => {
+    const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ gameId: GAME, eraNumber: 2, playerId: ME, status: 'SELECTED' }, 202))
+    const cards = Array.from({ length: size }, (_, i) => ({
+      cardInstanceId: cardId(i + 1), dealSlot: i + 1, cardType: 'PUSH' as const, grade: 'II' as const,
+    }))
+    const state = stateBody({ pendingHandSelection: { cards, requiredSelectionCount: keep, expiresAt: '2026-10-01T12:00:00Z' } })
+    const gameState = createGameStateSession({ state })
+    const { result } = renderHookWithQueries(() => useHandSelection({ apiBaseUrl: 'https://api.example.test', fetchFn, gameState }))
+    const chosen = cards.slice(-keep).map(card => card.cardInstanceId)
+    act(() => chosen.slice(1).forEach(result.current.toggleCard))
+    await act(async () => { await result.current.confirm() })
+    expect(fetchFn).not.toHaveBeenCalled()
+    act(() => result.current.toggleCard(chosen[0]))
+    act(() => result.current.toggleCard(cards[0].cardInstanceId))
+    await act(async () => { await result.current.confirm() })
+    expect(fetchFn).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(fetchFn.mock.calls[0][1].body).keptCardInstanceIds).toEqual([...chosen.slice(1), chosen[0]])
+  })
+
   it('keeps five distinct offered cards and refreshes after acceptance', async () => {
     const fetchFn = vi.fn().mockResolvedValue(jsonResponse({ gameId: GAME, eraNumber: 2, playerId: ME, status: 'SELECTED' })) as unknown as AuthenticatedFetchFn
     const gameState = createGameStateSession({ state: stateBody() })
@@ -55,7 +74,7 @@ describe('useHandSelection', () => {
     const fetchFn = vi.fn(async () => { throw new TypeError('network down') }) as unknown as AuthenticatedFetchFn
     const gameState = createGameStateSession({
       state: stateBody(),
-      refresh: async () => stateBody({ mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'HAND_SELECTION', status: 'ACCEPTED' }] }),
+      refresh: async () => stateBody({ mySubmissions: [{ eraNumber: 2, window: 'HAND_SELECTION', status: 'ACCEPTED' }] }),
     })
     const { result } = renderHookWithQueries(() => useHandSelection({ apiBaseUrl: 'https://api.example.test', fetchFn, gameState }))
     act(() => [CARD_1, CARD_2, CARD_3, CARD_4, CARD_5].forEach(result.current.toggleCard))

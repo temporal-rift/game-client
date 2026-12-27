@@ -181,7 +181,6 @@ describe('actionSelectionFor', () => {
     eraNumber: 1,
     roundNumber: 2,
     hasSubmitted: false,
-    acceptedDecision: null,
     submittedCount: 0,
     totalPlayers: 3,
     deadline: null,

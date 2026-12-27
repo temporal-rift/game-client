@@ -1,5 +1,4 @@
-import { endReasonLabel, scoreReasonLabel, type ResultsView, winTypeLabel } from '../results/resultsView'
-import { formatMatchPoints } from '../game/matchPoints'
+import { endReasonLabel, type ResultsView, winTypeLabel } from '../results/resultsView'
 import { RiftMark } from './icons'
 
 interface ResultsPanelProps {
@@ -34,8 +33,7 @@ function WinnerList({ view, ownPlayerId }: { readonly view: Extract<ResultsView,
         <li key={winner.playerId}>
           <strong>{displayName(winner.playerId, winner.playerName, ownPlayerId)}</strong>
           {winner.faction ? <span> · {winner.faction}</span> : <span> · faction withheld</span>}
-          <span> · {winner.objectiveMode ? `${winner.objectiveMarks ?? '–'} marks` : `${winner.score} points`}</span>
-          {winner.matchPoints && <span> · {formatMatchPoints(winner.matchPoints)} match points</span>}
+          <span> · {winner.objectiveMarks ?? '–'} marks</span>
           {winTypeLabel(winner.winType) && <span> · {winTypeLabel(winner.winType)}</span>}
         </li>
       ))}
@@ -47,9 +45,7 @@ function WinnerList({ view, ownPlayerId }: { readonly view: Extract<ResultsView,
  * Renders authoritative terminal facts only: the published winner set,
  * ending cause and final scores. Winners are never derived from score
  * order or faction guesses. Before the recorded reveal boundary, factions
- * stay withheld and score-change reasons appear only where the viewer is
- * entitled to them; withheld reasons are labeled as such instead of being
- * guessed.
+ * stay withheld.
  */
 export function ResultsPanel({ view, ownPlayerId, error, isRefreshing, onRefresh }: ResultsPanelProps) {
   if (view.kind === 'active') return null
@@ -86,37 +82,13 @@ export function ResultsPanel({ view, ownPlayerId, error, isRefreshing, onRefresh
         {view.scores.map((entry) => (
           <li key={entry.playerId} className={entry.isWinner ? 'is-winner' : undefined}>
             <span>{displayName(entry.playerId, entry.playerName, ownPlayerId)}</span>
-            <span> · {entry.objectiveMode ? `${entry.objectiveMarks ?? '–'} marks` : `${entry.score} points`}</span>
-            {entry.matchPoints && <span> · {formatMatchPoints(entry.matchPoints)} match points</span>}
+            <span> · {entry.objectiveMarks ?? '–'} marks</span>
             {entry.isWinner && <span> · winner</span>}
             <span> · {factionLabel(entry.faction, view.isRevealed)}</span>
           </li>
         ))}
       </ol>
       {!view.isRevealed && <p>Factions remain hidden until the recorded reveal boundary permits the final reveal.</p>}
-      {!view.scores.some(entry => entry.objectiveMode) && <><h3>Score explanations</h3>
-      {view.explanations.length === 0 ? (
-        <p>No score explanations were published for this game.</p>
-      ) : (
-        <ul aria-label="Score explanations">
-          {view.explanations.map((explanation, index) => (
-            <li key={`${explanation.eraNumber}-${explanation.playerId}-${index}`}>
-              <span>
-                Era {explanation.eraNumber} · {displayName(explanation.playerId, explanation.playerName, ownPlayerId)} ·{' '}
-                {explanation.pointsDelta >= 0 ? `+${explanation.pointsDelta}` : explanation.pointsDelta} points
-              </span>{' '}
-              {explanation.reason ? (
-                <span>· {scoreReasonLabel(explanation.reason)}</span>
-              ) : (
-                <span>· reason withheld to protect hidden information</span>
-              )}
-              {explanation.suppressedBy && (
-                <span> · Counted once: {explanation.isOwn ? 'your' : 'their'} best Eraser result this era was {scoreReasonLabel(explanation.suppressedBy)}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}</>}
       <button type="button" aria-label="Refresh results" onClick={onRefresh} disabled={isRefreshing}>
         {isRefreshing ? 'Refreshing…' : 'Refresh results'}
       </button>

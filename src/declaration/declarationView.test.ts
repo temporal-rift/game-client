@@ -83,7 +83,7 @@ describe('selectDeclarationView', () => {
   it('recovers an accepted declaration after reload instead of offering a second one', () => {
     const view = selectDeclarationView(
       openState({
-        mySubmissions: [{ eraNumber: 2, roundNumber: null, window: 'DECLARATION', status: 'ACCEPTED' }],
+        mySubmissions: [{ eraNumber: 2, window: 'DECLARATION', status: 'ACCEPTED' }],
       }),
     )
 

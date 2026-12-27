@@ -2,11 +2,7 @@
  * Participant-scoped scores against the pinned `scoring-api` contract
  * (`GET /api/v1/games/{gameId}/scores` and `.../scores/history`).
  *
- * Factions stay hidden until the final reveal and score-change reasons are
- * entitled per viewer: before the reveal an opponent entry omits any
- * faction-identifying reason, while after the reveal permitted detailed
- * reasons may be present for every participant. The client never infers a
- * missing faction or reason and never derives winners from score order.
+ * Each era lists banked marks in seat order. Winners come from the game result.
  */
 
 import { apiClientsFor, apiErrorMessage, callApi, type AuthenticatedFetchFn } from './client'
@@ -33,11 +29,7 @@ export async function getScores(
   return callApi('read the scores', () => getScoresCall({ client, path: { gameId }, signal: init.signal }))
 }
 
-/**
- * Reads the participant-scoped scoring history by era. Each viewer receives
- * only their entitled reasons; opponent reasons withheld to protect hidden
- * information arrive absent and must be shown as withheld, never guessed.
- */
+/** Reads public mark deltas and totals in era order. */
 export async function getScoresHistory(
   fetchFn: AuthenticatedFetchFn,
   apiBaseUrl: string,

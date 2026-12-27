@@ -4,8 +4,8 @@ import * as z from 'zod';
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeclineDeclarationData, DeclineDeclarationErrors, DeclineDeclarationResponses, RecordActivistDeclarationData, RecordActivistDeclarationErrors, RecordActivistDeclarationResponses, SelectHandData, SelectHandErrors, SelectHandResponses, SubmitActionData, SubmitActionErrors, SubmitActionResponses, SubmitParadoxResolutionCardData, SubmitParadoxResolutionCardErrors, SubmitParadoxResolutionCardResponses, SubmitRoundPlanData, SubmitRoundPlanErrors, SubmitRoundPlanResponses } from './types.gen';
-import { zDeclineDeclarationPath, zDeclineDeclarationResponse, zRecordActivistDeclarationBody, zRecordActivistDeclarationPath, zRecordActivistDeclarationResponse, zSelectHandBody, zSelectHandPath, zSelectHandResponse, zSubmitActionBody, zSubmitActionPath, zSubmitActionResponse2, zSubmitParadoxResolutionCardBody, zSubmitParadoxResolutionCardPath, zSubmitParadoxResolutionCardResponse, zSubmitRoundPlanBody, zSubmitRoundPlanPath, zSubmitRoundPlanResponse2 } from './zod.gen';
+import type { DeclineDeclarationData, DeclineDeclarationErrors, DeclineDeclarationResponses, RecordActivistDeclarationData, RecordActivistDeclarationErrors, RecordActivistDeclarationResponses, SelectHandData, SelectHandErrors, SelectHandResponses, SubmitParadoxResolutionCardData, SubmitParadoxResolutionCardErrors, SubmitParadoxResolutionCardResponses, SubmitRoundPlanData, SubmitRoundPlanErrors, SubmitRoundPlanResponses } from './types.gen';
+import { zDeclineDeclarationPath, zDeclineDeclarationResponse, zRecordActivistDeclarationBody, zRecordActivistDeclarationPath, zRecordActivistDeclarationResponse, zSelectHandBody, zSelectHandPath, zSelectHandResponse, zSubmitParadoxResolutionCardBody, zSubmitParadoxResolutionCardPath, zSubmitParadoxResolutionCardResponse, zSubmitRoundPlanBody, zSubmitRoundPlanPath, zSubmitRoundPlanResponse2 } from './zod.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -40,8 +40,8 @@ export const declineDeclaration = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * Selects the five cards that become the authenticated player's playable hand from that player's open,
- * seven-card current-era deal. The selection window is established by the private HandDealt event and ends at
+ * Selects exactly requiredSelectionCount cards from the authenticated player's pending current-era deal.
+ * The standard deal requires five of seven. The private HandDealt event opens the window, which ends at
  * its selectionExpiresAt timestamp.
  *
  */
@@ -78,22 +78,6 @@ export const recordActivistDeclaration = <ThrowOnError extends boolean = false>(
     responseValidator: async (data) => await zRecordActivistDeclarationResponse.parseAsync(data),
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/games/{gameId}/eras/{eraNumber}/declarations',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-export const submitAction = <ThrowOnError extends boolean = false>(options: Options<SubmitActionData, ThrowOnError>): RequestResult<SubmitActionResponses, SubmitActionErrors, ThrowOnError> => (options.client ?? client).post<SubmitActionResponses, SubmitActionErrors, ThrowOnError>({
-    requestValidator: async (data) => await z.object({
-        body: zSubmitActionBody,
-        path: zSubmitActionPath,
-        query: z.never().optional()
-    }).parseAsync(data),
-    responseValidator: async (data) => await zSubmitActionResponse2.parseAsync(data),
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/games/{gameId}/eras/{eraNumber}/rounds/{roundNumber}/actions',
     ...options,
     headers: {
         'Content-Type': 'application/json',

@@ -11,7 +11,7 @@ export type DeclarationDeclineResponse = {
     status: 'DECLINED';
 };
 
-export type ActionType = 'CARD' | 'SPECIAL' | 'PASS';
+export type ActionType = 'CARD' | 'PASS';
 
 export type SpecialAction = EnumsSpecialAction;
 
@@ -23,15 +23,9 @@ export type HandSelectionStatus = 'SELECTED';
 
 export type HandSelectionRequest = {
     /**
-     * Exactly five distinct cards from the authenticated player's pending seven-card deal.
+     * Distinct IDs from the owner's pending deal. Submit exactly its requiredSelectionCount.
      */
-    keptCardInstanceIds: [
-        string,
-        string,
-        string,
-        string,
-        string
-    ];
+    keptCardInstanceIds: Array<string>;
 };
 
 export type HandSelectionResponse = {
@@ -70,7 +64,7 @@ export type RoundSlotTarget = {
 };
 
 /**
- * RALLY and MOMENTUM use the separate declaration operation. Objective-mode FORESIGHT requires foresightMode. WRITE and WRITE_AND_PREVIEW target a current event and outcome. PREVIEW_ONLY has no target; RESERVE uses only reservation. Other specials and legacy plans omit foresightMode and reservation.
+ * RALLY and MOMENTUM use the separate declaration operation. FORESIGHT requires foresightMode. WRITE and WRITE_AND_PREVIEW target a current event and outcome. PREVIEW_ONLY has no target; RESERVE uses only reservation. Other specials omit foresightMode and reservation.
  */
 export type RoundPlanSpecial = {
     specialAction: EnumsSpecialAction;
@@ -109,71 +103,6 @@ export type RoundPlanProblem = {
     slot?: 'CARD' | 'SPECIAL';
 };
 
-export type SubmitActionRequest = {
-    actionType: ActionType;
-};
-
-export type CardActionRequest = Omit<SubmitActionRequest, 'actionType'> & unknown & {
-    cardInstanceId: string;
-    /**
-     * Required for scalar-event-targeting card types; must be omitted for SCAN, DECOY, and player-targeting types (NULLIFY, REDIRECT, AMPLIFY, JAM, INTERCEPT).
-     */
-    targetEventId?: string;
-    /**
-     * A one-to-five item event selection (an era holds up to five events), distinct by convention though not schema-enforced (see below). It must be the sole target mode and cannot be combined with scalar event, player, or outcome targets. game-service validates distinctness and card-specific list semantics after resolving cardInstanceId.
-     */
-    targetEventIds?: Array<string> | null;
-    /**
-     * Required when the submitted card resolves as SWING and must differ from targetOutcomeId; must be omitted for player-targeting card types (NULLIFY, REDIRECT, AMPLIFY, JAM, INTERCEPT).
-     */
-    sourceOutcomeId?: string;
-    /**
-     * Required for event-targeting card submissions, and for SWING must differ from sourceOutcomeId; must be omitted for DECOY and player-targeting card types (NULLIFY, REDIRECT, AMPLIFY, JAM, INTERCEPT) — it only identifies an outcome of a targeted event, which those types don't have.
-     */
-    targetOutcomeId?: string;
-    /**
-     * Required for player-targeting card types (REDIRECT, AMPLIFY, JAM, INTERCEPT); NULLIFY uses targetPlayerIds instead; must be omitted for every other card type. Must name a participant in the game other than the submitting player.
-     */
-    targetPlayerId?: string;
-    /**
-     * Required for NULLIFY (one entry at grade I, two at grade II); must be omitted for every other card type. Must name distinct participants in the game other than the submitting player; game-service validates distinctness and grade-count semantics after resolving cardInstanceId.
-     */
-    targetPlayerIds?: Array<string> | null;
-    disguiseCategory?: EnumsCardCategory;
-} & {
-    actionType: 'CARD';
-};
-
-export type SpecialActionRequest = Omit<SubmitActionRequest, 'actionType'> & {
-    specialAction: EnumsSpecialAction;
-    /**
-     * Unused for special actions; must always be omitted. Present only for schema symmetry with CardActionRequest.
-     */
-    sourceEventId?: string;
-    /**
-     * Unused for special actions; must always be omitted. Present only for schema symmetry with CardActionRequest.
-     */
-    sourceOutcomeId?: string;
-    /**
-     * Required for event-targeting special actions (including Thread); must be omitted for Corrupt and Expose.
-     */
-    targetEventId?: string;
-    /**
-     * Required for event-targeting special actions (including Thread); must be omitted for Corrupt and Expose.
-     */
-    targetOutcomeId?: string;
-    /**
-     * Required for player-targeting special actions (Corrupt, Expose); must be omitted for every other special action.
-     */
-    targetPlayerId?: string;
-    actionType: 'SPECIAL';
-};
-
-export type PassActionRequest = Omit<SubmitActionRequest, 'actionType'> & {
-    actionType: 'PASS';
-    [key: string]: unknown;
-};
-
 export type ActivistDeclarationMode = 'RALLY' | 'MOMENTUM';
 
 export type ActivistDeclarationRequest = {
@@ -199,7 +128,7 @@ export type ActivistDeclarationResponse = {
 };
 
 /**
- * Card submission carries `actionType: CARD` (or omits it for backward compatibility) with all three
+ * Card submission carries `actionType: CARD` with all three
  * identifiers; an explicit pass carries `actionType: PASS` with `cardInstanceId`, `targetEventId`, and
  * `targetOutcomeId` all omitted. It consumes the player's single phase slot, spends no card, and resolves
  * as the same neutral skip a timer expiry produces. Partial documents are rejected; game-service validates
@@ -207,7 +136,7 @@ export type ActivistDeclarationResponse = {
  *
  */
 export type ParadoxResolutionCardRequest = {
-    actionType?: ActionType;
+    actionType: ActionType;
     /**
      * Required for a card submission; must be omitted for a pass.
      */
@@ -227,15 +156,6 @@ export type ParadoxResolutionCardResponse = {
     eraNumber: number;
     playerId: string;
     status: ActionSubmissionStatus;
-};
-
-export type SubmitActionResponse = {
-    gameId: string;
-    eraNumber: number;
-    roundNumber: number;
-    playerId: string;
-    status: ActionSubmissionStatus;
-    roundClosed: boolean;
 };
 
 export type ProblemDetail = {
@@ -350,8 +270,8 @@ export type SelectHandErrors = {
      */
     409: ProblemDetail;
     /**
-     * Invalid selection: one or more identifiers do not belong to the authenticated player's open seven-card
-     * deal (`code: 422-11`). The request schema requires exactly five distinct identifiers.
+     * Invalid selection (`code: 422-11`). An identifier is outside the player's pending deal or the
+     * number of distinct identifiers differs from that deal's requiredSelectionCount.
      *
      */
     422: ProblemDetail;
@@ -407,63 +327,6 @@ export type RecordActivistDeclarationResponses = {
 };
 
 export type RecordActivistDeclarationResponse = RecordActivistDeclarationResponses[keyof RecordActivistDeclarationResponses];
-
-export type SubmitActionData = {
-    body: SubmitActionRequest;
-    path: {
-        gameId: string;
-        eraNumber: number;
-        roundNumber: number;
-    };
-    query?: never;
-    url: '/api/v1/games/{gameId}/eras/{eraNumber}/rounds/{roundNumber}/actions';
-};
-
-export type SubmitActionErrors = {
-    /**
-     * Round already closed (`code: 409-01`), player already submitted (`code: 409-02`, including after an
-     * accepted pass), Expose was already
-     * used in this era (`code: 409-05`), or a once-per-era-budgeted special action was already used in this
-     * era (`code: 409-10`).
-     *
-     */
-    409: ProblemDetail;
-    /**
-     * Validation error:
-     * - Card not in hand (`code: 422-01`)
-     * - Player jammed (`code: 422-02`)
-     * - Invalid target (`code: 422-03`)
-     * - Faction required for special action (`code: 422-04`)
-     * - Faction does not own the submitted special action (`code: 422-05`)
-     * - Target event or outcome does not belong to the current game/era (`code: 422-06`)
-     * - Rally or Momentum submitted outside the declaration endpoint (`code: 422-07`)
-     * - Expose is not available in this round or its target player is not eligible (`code: 422-09`)
-     * - Card type is not eligible during an action round (`code: 422-10`)
-     * - Card or special action cannot be played in this era or round, including Trace in Era 1 Round 1,
-     * Stall or Cascade in the final era, which has no next era, Annihilate before the configured
-     * earliest Annihilate round (Round 2 by default), Thread, Reweave, Rewrite or Fulfillment after the
-     * configured latest faction-bet round (`game.rules.faction-bet-latest-round`, Round 2 by default),
-     * and Obscure in Round 3 (`code: 422-12`). A rejected bet spends nothing and leaves the round's
-     * submission slot open. A Foresight submitted after the faction-bet window is accepted and still
-     * previews the next era, but writes no outcome and does not use the era's writing allowance.
-     *
-     */
-    422: ProblemDetail;
-};
-
-export type SubmitActionError = SubmitActionErrors[keyof SubmitActionErrors];
-
-export type SubmitActionResponses = {
-    /**
-     * Action submitted. An explicit pass (`actionType: PASS`, no card or target fields) returns the same
-     * `SUBMITTED` shape, consumes the player's single submission slot for the round, spends no card, and
-     * resolves publicly as the same neutral skip a timer expiry produces.
-     *
-     */
-    202: SubmitActionResponse;
-};
-
-export type SubmitActionResponse2 = SubmitActionResponses[keyof SubmitActionResponses];
 
 export type SubmitRoundPlanData = {
     body: SubmitRoundPlanRequest;

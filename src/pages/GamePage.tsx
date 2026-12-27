@@ -41,7 +41,7 @@ function GamePage({ gameId }: { readonly gameId: string }) {
   const board = useMemo(() => (gameState.state ? toBoardView(gameState.state, ownPlayerId) : null), [gameState.state, ownPlayerId])
   const eraHistory = useQuery({
     ...gameHistoryQuery({ perspective: perspectiveKey, apiBaseUrl, fetchFn }, gameId),
-    enabled: board?.faction.usesEraPlacement === true || board?.objective !== undefined,
+    enabled: board?.objective !== undefined,
     refetchInterval: 10000,
   })
 

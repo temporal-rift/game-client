@@ -17,21 +17,21 @@ function terminalStateBody(overrides: Partial<GameStateView> = {}): GameStateVie
     eraNumber: 3,
     revision: 41,
     phase: 'GAME_ENDED',
-    myScore: 12,
+    myObjectiveMarks: 3,
     myFaction: 'WEAVERS',
     players: [
-      { playerId: P1, playerName: 'Nora', score: 20, isConnected: true, faction: 'PROPHETS' },
-      { playerId: P2, playerName: 'Eli', score: 20, isConnected: true, faction: 'ERASERS' },
+      { playerId: P1, playerName: 'Nora', objectiveMarks: 3, isConnected: true, faction: 'PROPHETS' },
+      { playerId: P2, playerName: 'Eli', objectiveMarks: 3, isConnected: true, faction: 'ERASERS' },
     ],
     result: {
       endReason: 'WIN_CONDITION_MET',
       winners: [
-        { playerId: P1, faction: 'PROPHETS', winType: 'SCORE_THRESHOLD' },
-        { playerId: P2, faction: 'ERASERS', winType: 'SCORE_THRESHOLD' },
+        { playerId: P1, faction: 'PROPHETS' },
+        { playerId: P2, faction: 'ERASERS' },
       ],
       finalScores: [
-        { playerId: P1, score: 20 },
-        { playerId: P2, score: 20 },
+        { playerId: P1, objectiveMarks: 3 },
+        { playerId: P2, objectiveMarks: 3 },
       ],
       revealBoundary: 'FACTIONS_AND_SCORES_PUBLIC',
     },
@@ -48,25 +48,16 @@ function scoresBody(): Record<string, unknown> {
     gameId: GAME,
     eraNumber: 3,
     scores: [
-      { playerId: P1, playerName: 'Nora', score: 20, faction: 'PROPHETS' },
-      { playerId: P2, playerName: 'Eli', score: 20, faction: 'ERASERS' },
+      { playerId: P1, playerName: 'Nora', objectiveMarks: 3, faction: 'PROPHETS' },
+      { playerId: P2, playerName: 'Eli', objectiveMarks: 3, faction: 'ERASERS' },
     ],
   }
 }
 
-function historyBody(): Record<string, unknown> {
-  return {
-    gameId: GAME,
-    history: [{ eraNumber: 1, deltas: [{ playerId: P1, pointsDelta: 4, reason: 'EVENT_RESOLVED_AS_WRITTEN' }] }],
-  }
-}
 
 function fetchForTerminal(): AuthenticatedFetchFn {
   const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
     const url = String(input)
-    if (url.endsWith('/scores/history')) {
-      return jsonResponse(historyBody())
-    }
     if (url.endsWith('/scores')) {
       return jsonResponse(scoresBody())
     }
@@ -98,47 +89,46 @@ describe('useResults', () => {
     const fetchFn = fetchForTerminal()
     const gameState = createGameStateSession({ state: terminalStateBody() })
     const { result } = renderHookWithQueries(() => useResults({ ...BASE, fetchFn, gameState, ownPlayerId: P1, perspectiveKey: 'alice' }))
-    // Scores and history arrive on their own reads; wait for both rather than a fixed delay.
-    await waitFor(() => expect(result.current.view).toMatchObject({ kind: 'complete', explanations: [expect.anything()] }))
+    await waitFor(() => expect(result.current.view).toMatchObject({ kind: 'complete', winners: [expect.anything(), expect.anything()] }))
 
     expect(result.current.view.kind).toBe('complete')
     if (result.current.view.kind !== 'complete') {
       return
     }
     expect(result.current.view.winners.map((winner) => winner.playerId)).toEqual([P1, P2])
-    expect(result.current.view.scores.find((entry) => entry.playerId === P1)?.score).toBe(20)
+    expect(result.current.view.scores.find((entry) => entry.playerId === P1)?.objectiveMarks).toBe(3)
   })
 
   it('does not expose the previous participant’s entitled data after a perspective switch', async () => {
     let scoresCalls = 0
     const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
       const url = String(input)
-      if (url.endsWith('/scores') || url.endsWith('/scores/history')) {
+      if (url.endsWith('/scores')) {
         scoresCalls += 1
         // Alice's first read resolves; every later participant-scoped read hangs.
-        if (scoresCalls <= 2) {
-          return jsonResponse(url.endsWith('/scores/history') ? historyBody() : scoresBody())
+        if (scoresCalls === 1) {
+          return jsonResponse(scoresBody())
         }
         return new Promise<Response>(() => {})
       }
       throw new Error(`unexpected url ${url}`)
     })
     const fetchFn = fetchMock as unknown as AuthenticatedFetchFn
-    const gameState = createGameStateSession({ state: terminalStateBody() })
+    const gameState = createGameStateSession({ state: terminalStateBody({ players: [] }) })
     const { result, rerender } = renderHookWithQueries(
       ({ perspectiveKey, ownPlayerId }: { perspectiveKey: string; ownPlayerId: string }) =>
         useResults({ ...BASE, fetchFn, gameState, ownPlayerId, perspectiveKey }),
       { initialProps: { perspectiveKey: 'alice', ownPlayerId: P1 } },
     )
-    await waitFor(() => expect(result.current.view).toMatchObject({ kind: 'complete', explanations: [expect.anything()] }))
+    await waitFor(() => expect(result.current.view).toMatchObject({
+      kind: 'complete', winners: [{ playerName: 'Nora' }, { playerName: 'Eli' }],
+    }))
 
     rerender({ perspectiveKey: 'bob', ownPlayerId: P2 })
-    await flush()
-
-    // Bob's own entitled reads never landed: Alice's reasons must not carry over.
-    if (result.current.view.kind === 'complete') {
-      expect(result.current.view.explanations).toHaveLength(0)
-    }
+    await waitFor(() => expect(scoresCalls).toBe(2))
+    expect(result.current.view).toMatchObject({
+      kind: 'complete', winners: [{ playerName: null }, { playerName: null }],
+    })
   })
 
   it('does not leave the refresh control stuck after the context changes mid-refresh', async () => {

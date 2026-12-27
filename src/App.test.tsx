@@ -197,7 +197,7 @@ describe('App', () => {
       roundNumber: 2,
       myFaction: 'ERASERS',
       myRevealedIntel: [{ kind: 'INFLUENCE', eventId: uuid('event-1'), observedInRound: 1, influencerPlayerIds: [], mimicInfluencerPlayerIds: [] }],
-      players: [1, 2, 3].map((seat) => ({ playerId: uuid(`p${seat}`), playerName: `player-${seat}`, score: seat, isConnected: true })),
+      players: [1, 2, 3].map((seat) => ({ playerId: uuid(`p${seat}`), playerName: `player-${seat}`, objectiveMarks: seat, isConnected: true })),
     })
     vi.stubGlobal(
       'fetch',
@@ -225,7 +225,7 @@ describe('App', () => {
     window.history.replaceState(null, '', '/games/' + GAME)
     const state = gameStatePayload({
       gameId: GAME, phase: 'ACTION_ROUND_2', roundNumber: 2,
-      players: [{ playerId: P1, playerName: 'Ana', score: 4, isConnected: true }],
+      players: [{ playerId: P1, playerName: 'Ana', objectiveMarks: 4, isConnected: true }],
       lastRoundSummary: { roundNumber: 1, actionSummaries: [{ playerId: P1, skipped: false, actionFamily: 'CARD', actionCategory: 'DISRUPTION' }] },
     })
     vi.stubGlobal('fetch', lobbyServer(() => lobbyView('STARTED'), (url) => url.endsWith('/state') ? state : null))
@@ -243,13 +243,13 @@ describe('App', () => {
 
   it('recovers shared published winners and final scores inside the board after reload', async () => {
     window.history.replaceState(null, '', '/games/' + GAME)
-    const players = [1, 2, 3].map((seat) => ({ playerId: uuid('p' + seat), playerName: 'player-' + seat, score: seat, isConnected: true }))
+    const players = [1, 2, 3].map((seat) => ({ playerId: uuid('p' + seat), playerName: 'player-' + seat, objectiveMarks: seat, isConnected: true }))
     const state = gameStatePayload({
       gameId: GAME, phase: 'GAME_ENDED', players,
       result: {
         endReason: 'WIN_CONDITION_MET', revealBoundary: 'FACTIONS_AND_SCORES_PUBLIC',
-        winners: [{ playerId: P1, faction: 'PROPHETS', winType: 'FACTION_OBJECTIVE' }, { playerId: uuid('p2'), faction: 'ERASERS', winType: 'FACTION_OBJECTIVE' }],
-        finalScores: players.map((player, index) => ({ playerId: player.playerId, score: index === 2 ? 30 : 12 })),
+        winners: [{ playerId: P1, faction: 'PROPHETS' }, { playerId: uuid('p2'), faction: 'ERASERS' }],
+        finalScores: players.map((player, index) => ({ playerId: player.playerId, objectiveMarks: index === 2 ? 1 : 3 })),
       },
     })
     vi.stubGlobal('fetch', lobbyServer(() => lobbyView('STARTED'), (url) => {
@@ -269,7 +269,7 @@ describe('App', () => {
       expect(winners).toHaveTextContent('player-2')
       expect(winners).not.toHaveTextContent('player-3')
       expect(results).toHaveTextContent('Victory')
-      expect(within(results).getByRole('list', { name: 'Final scores' })).toHaveTextContent('30 points')
+      expect(within(results).getByRole('list', { name: 'Final scores' })).toHaveTextContent('1 marks')
       expect(within(results).getByRole('button', { name: 'Refresh results' })).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: 'Your hand' })).not.toBeInTheDocument()
       app.unmount()
@@ -328,7 +328,7 @@ describe('App', () => {
     const selection = await screen.findByRole('region', { name: 'Hand selection' })
     expect(selection).toHaveClass('private-hand')
     expect(within(selection).getByRole('list', { name: 'Private card offer' })).toBeInTheDocument()
-    expect(within(selection).getByRole('button', { name: 'Confirm five cards' })).toBeDisabled()
+    expect(within(selection).getByRole('button', { name: 'Confirm 5 cards' })).toBeDisabled()
     expect(screen.queryByRole('heading', { name: 'Your hand selection' })).not.toBeInTheDocument()
   })
 

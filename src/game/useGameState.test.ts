@@ -9,7 +9,7 @@ import { useGameState } from './useGameState'
 const GAME = uuid('game-1')
 
 function gameStateResponse(overrides: Partial<GameStateView> = {}): Response {
-  const body = gameStatePayload({ gameId: GAME, eraNumber: 1, phase: 'ACTION_ROUND_1', myScore: 0, ...overrides })
+  const body = gameStatePayload({ gameId: GAME, eraNumber: 1, phase: 'ACTION_ROUND_1', myObjectiveMarks: 0, ...overrides })
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
@@ -252,14 +252,14 @@ describe('useGameState', () => {
     const fetchFn = vi.fn().mockResolvedValue(
       gameStateResponse({
         revision: 1,
-        mySubmissions: [{ eraNumber: 1, roundNumber: 1, window: 'ACTION', choice: 'CARD', status: 'ACCEPTED' }],
+        mySubmissions: [{ eraNumber: 1, window: 'HAND_SELECTION', status: 'ACCEPTED' }],
       }),
     )
     const { result } = renderHookWithQueries(() => useGameState({ ...BASE_OPTIONS, fetchFn, gameId: GAME, perspectiveKey: 'alice' }))
     await flush()
     expect(result.current.status.kind).toBe('ready')
 
-    expect(result.current.hasAcceptedSubmission({ eraNumber: 1, window: 'ACTION', roundNumber: 1 })).toBe(true)
-    expect(result.current.hasAcceptedSubmission({ eraNumber: 1, window: 'ACTION', roundNumber: 2 })).toBe(false)
+    expect(result.current.hasAcceptedSubmission({ eraNumber: 1, window: 'HAND_SELECTION' })).toBe(true)
+    expect(result.current.hasAcceptedSubmission({ eraNumber: 1, window: 'DECLARATION' })).toBe(false)
   })
 })

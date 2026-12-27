@@ -19,7 +19,8 @@ describe('knowledge on the board', () => {
     expect(success).toHaveTextContent('Observed round 2 · expires at the end of Era 2')
     expect(destruction).toHaveTextContent('Scan · 0% (annihilated)')
     const other = screen.getByRole('list', { name: 'Trade pact outcomes' })
-    expect(other).not.toHaveTextContent(/\d+%|Private intel/)
+    expect(other).toHaveTextContent('Printed 100%')
+    expect(other).not.toHaveTextContent(/Private intel|Scan ·/)
   })
 
   it('lists all earned knowledge in the faction panel under the stable accessible name, preserving Trace and Intercept detail', () => {
@@ -84,7 +85,7 @@ describe('knowledge on the board', () => {
     expect(screen.queryByText(/Private intel|Public intel|No public bands|not bought|No Rally|No Expose|sample/i)).not.toBeInTheDocument()
     expect(screen.queryByText('Public', { exact: true })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Your earned knowledge' })).not.toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Reactor ignition outcomes' })).not.toHaveTextContent(/\d+%/)
+    expect(screen.getByRole('list', { name: 'Reactor ignition outcomes' })).toHaveTextContent('Ignition succeedsPrinted 50%UnknownFacility destroyedPrinted 50%Unknown')
   })
 
   it('removes previous private knowledge when the server clears it at era end or the caller changes perspective', () => {

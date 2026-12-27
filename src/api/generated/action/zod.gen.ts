@@ -9,24 +9,14 @@ export const zDeclarationDeclineResponse = z.object({
     status: z.enum(['DECLINED'])
 });
 
-export const zActionType = z.enum([
-    'CARD',
-    'SPECIAL',
-    'PASS'
-]);
+export const zActionType = z.enum(['CARD', 'PASS']);
 
 export const zActionSubmissionStatus = z.enum(['SUBMITTED']);
 
 export const zHandSelectionStatus = z.enum(['SELECTED']);
 
 export const zHandSelectionRequest = z.object({
-    keptCardInstanceIds: z.tuple([
-        z.uuid(),
-        z.uuid(),
-        z.uuid(),
-        z.uuid(),
-        z.uuid()
-    ])
+    keptCardInstanceIds: z.array(z.uuid()).min(4).max(6)
 });
 
 export const zHandSelectionResponse = z.object({
@@ -67,14 +57,6 @@ export const zRoundPlanProblem = z.object({
     slot: z.enum(['CARD', 'SPECIAL']).optional()
 });
 
-export const zSubmitActionRequest = z.object({
-    actionType: zActionType
-});
-
-export const zPassActionRequest = zSubmitActionRequest.and(z.object({
-    actionType: z.literal('PASS')
-}));
-
 export const zActivistDeclarationMode = z.enum(['RALLY', 'MOMENTUM']);
 
 export const zActivistDeclarationRequest = z.object({
@@ -94,7 +76,7 @@ export const zActivistDeclarationResponse = z.object({
 });
 
 /**
- * Card submission carries `actionType: CARD` (or omits it for backward compatibility) with all three
+ * Card submission carries `actionType: CARD` with all three
  * identifiers; an explicit pass carries `actionType: PASS` with `cardInstanceId`, `targetEventId`, and
  * `targetOutcomeId` all omitted. It consumes the player's single phase slot, spends no card, and resolves
  * as the same neutral skip a timer expiry produces. Partial documents are rejected; game-service validates
@@ -102,7 +84,7 @@ export const zActivistDeclarationResponse = z.object({
  *
  */
 export const zParadoxResolutionCardRequest = z.object({
-    actionType: zActionType.optional(),
+    actionType: zActionType,
     cardInstanceId: z.uuid().optional(),
     targetEventId: z.uuid().optional(),
     targetOutcomeId: z.uuid().optional()
@@ -113,15 +95,6 @@ export const zParadoxResolutionCardResponse = z.object({
     eraNumber: z.int().gte(1),
     playerId: z.uuid(),
     status: zActionSubmissionStatus
-});
-
-export const zSubmitActionResponse = z.object({
-    gameId: z.uuid(),
-    eraNumber: z.int().gte(1),
-    roundNumber: z.int().gte(1),
-    playerId: z.uuid(),
-    status: zActionSubmissionStatus,
-    roundClosed: z.boolean()
 });
 
 export const zProblemDetail = z.object({
@@ -163,19 +136,6 @@ export const zRoundPlanCard = z.object({
     disguiseCategory: zEnumsCardCategory.optional()
 });
 
-export const zCardActionRequest = zSubmitActionRequest.and(z.intersection(z.unknown(), z.object({
-    cardInstanceId: z.uuid(),
-    targetEventId: z.uuid().optional(),
-    targetEventIds: z.array(z.uuid()).min(1).max(5).nullish(),
-    sourceOutcomeId: z.uuid().optional(),
-    targetOutcomeId: z.uuid().optional(),
-    targetPlayerId: z.uuid().optional(),
-    targetPlayerIds: z.array(z.uuid()).min(1).max(2).nullish(),
-    disguiseCategory: zEnumsCardCategory.optional()
-}))).and(z.object({
-    actionType: z.literal('CARD')
-}));
-
 export const zEnumsSpecialAction = z.enum([
     'ANNIHILATE',
     'CORRUPT',
@@ -196,16 +156,6 @@ export const zEnumsSpecialAction = z.enum([
 
 export const zSpecialAction = zEnumsSpecialAction;
 
-export const zSpecialActionRequest = zSubmitActionRequest.and(z.object({
-    specialAction: zEnumsSpecialAction,
-    sourceEventId: z.uuid().optional(),
-    sourceOutcomeId: z.uuid().optional(),
-    targetEventId: z.uuid().optional(),
-    targetOutcomeId: z.uuid().optional(),
-    targetPlayerId: z.uuid().optional(),
-    actionType: z.literal('SPECIAL')
-}));
-
 export const zForesightModeForesightMode = z.enum([
     'WRITE_AND_PREVIEW',
     'WRITE',
@@ -214,7 +164,7 @@ export const zForesightModeForesightMode = z.enum([
 ]);
 
 /**
- * RALLY and MOMENTUM use the separate declaration operation. Objective-mode FORESIGHT requires foresightMode. WRITE and WRITE_AND_PREVIEW target a current event and outcome. PREVIEW_ONLY has no target; RESERVE uses only reservation. Other specials and legacy plans omit foresightMode and reservation.
+ * RALLY and MOMENTUM use the separate declaration operation. FORESIGHT requires foresightMode. WRITE and WRITE_AND_PREVIEW target a current event and outcome. PREVIEW_ONLY has no target; RESERVE uses only reservation. Other specials omit foresightMode and reservation.
  */
 export const zRoundPlanSpecial = z.object({
     specialAction: zEnumsSpecialAction,
@@ -269,22 +219,6 @@ export const zRecordActivistDeclarationPath = z.object({
  * Public declaration recorded and the Round-1 special-action slot consumed.
  */
 export const zRecordActivistDeclarationResponse = zActivistDeclarationResponse;
-
-export const zSubmitActionBody = zSubmitActionRequest;
-
-export const zSubmitActionPath = z.object({
-    gameId: z.uuid(),
-    eraNumber: z.int().gte(1),
-    roundNumber: z.int().gte(1)
-});
-
-/**
- * Action submitted. An explicit pass (`actionType: PASS`, no card or target fields) returns the same
- * `SUBMITTED` shape, consumes the player's single submission slot for the round, spends no card, and
- * resolves publicly as the same neutral skip a timer expiry produces.
- *
- */
-export const zSubmitActionResponse2 = zSubmitActionResponse;
 
 export const zSubmitRoundPlanBody = zSubmitRoundPlanRequest;
 
