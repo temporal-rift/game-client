@@ -22,6 +22,8 @@ describe('PlayerReference', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cards & factions' }))
     expect(screen.getAllByRole('article')).toHaveLength(CARD_TYPES.length + FACTIONS.length)
     expect(screen.getByText('Activists · Your faction')).toBeInTheDocument()
+    const stall = screen.getByRole('heading', { name: 'Stall' }).closest('article')
+    expect(stall).toHaveTextContent('Rounds 1 and 2 before the final era.')
   })
 
   it('finds abilities within their faction and recovers an empty search', () => {
